@@ -97,16 +97,17 @@ cp "$ROOT_DIR/harnesses/opencode/opencode.json" "$HOME/.config/opencode/opencode
 cp "$ROOT_DIR/harnesses/opencode/plugins/"*.ts "$HOME/.config/opencode/plugins/"
 
 # pi
-mkdir -p "$HOME/.pi/agent/extensions/perplexity"
+mkdir -p "$HOME/.pi/agent/extensions"
 cp "$ROOT_DIR/harnesses/pi/settings.json" "$HOME/.pi/agent/settings.json"
 cp "$ROOT_DIR/harnesses/pi/extensions/"*.ts "$HOME/.pi/agent/extensions/"
-cp "$ROOT_DIR/harnesses/pi/extensions/perplexity/index.ts" "$HOME/.pi/agent/extensions/perplexity/index.ts"
-cp "$ROOT_DIR/harnesses/pi/extensions/perplexity/package.json" "$HOME/.pi/agent/extensions/perplexity/package.json"
+# perplexity extension: SYMLINK (not cp) so the dotfiles copy is the single
+# source of truth. A plain cp here is what kept clobbering live fixes with the
+# stale template — link_file backs up any existing copy, then links.
+link_file "$ROOT_DIR/harnesses/pi/extensions/perplexity" "$HOME/.pi/agent/extensions/perplexity"
 
 log "Linking AI stack scripts"
-chmod +x "$ROOT_DIR/scripts/dev" "$ROOT_DIR/scripts/tts.sh" "$ROOT_DIR/scripts/stt.sh" 2>/dev/null || true
+chmod +x "$ROOT_DIR/scripts/dev" "$ROOT_DIR/scripts/stt.sh" 2>/dev/null || true
 link_file "$ROOT_DIR/scripts/dev" "$HOME/.local/bin/dev"
-link_file "$ROOT_DIR/scripts/tts.sh" "$HOME/.local/bin/tts"
 link_file "$ROOT_DIR/scripts/stt.sh" "$HOME/.local/bin/stt"
 
 log "Installing LaunchAgents"
