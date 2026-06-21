@@ -1,5 +1,5 @@
 # AGENTS.md — Global Agent Context
-**Updated:** 2026-04-17
+**Updated:** 2026-06-21
 
 This file is loaded by every harness (Claude Code, OpenCode, Pi) as global context.
 It describes the actual current tooling stack. Do not guess — use what is documented here.
@@ -10,10 +10,28 @@ It describes the actual current tooling stack. Do not guess — use what is docu
 
 | Tool | Status | How to access |
 |------|--------|---------------|
+| **Alembic** | **PRIMARY** | Pi tools — `archimedes_reflex`, `alembic_create_shard`, `alembic_reconstitute` |
 | KotaDB | **active** | MCP stdio — `mcp__kotadb__<tool>` |
 | Coraline | **active** | CLI — `coraline` (33 languages incl. Rust, Zig, Python, Swift) |
-| Substrate | **active** | MCP tools — `mcp__substrate__*` |
 | Composto | **active** | CLI — `/opt/homebrew/bin/composto` |
+
+---
+
+## System Services (always-on, plug-and-play, every project on this machine)
+
+If you need persistence or local LLM inference for any task, **do not provision your own** — connect to the system service.
+
+| Need | Endpoint | Reference |
+|---|---|---|
+| Store anything (records, documents, graphs, embeddings, time-series) | `http://127.0.0.1:6000` (HTTP) / `ws://127.0.0.1:6000/rpc` | `~/dotfiles/launchagents/SURREALDB.md` |
+| Local LLM (embeddings, categorization, summarization, light reasoning, images) | `http://127.0.0.1:10240/v1` (OpenAI-compatible) | `~/dotfiles/launchagents/LOCALLLM.md` |
+| Text-to-speech for pi (the spoken voice in this CLI) | `pi-simple-voice` extension — its own Kokoro server on `127.0.0.1:8181`, spawned/managed automatically by the extension | `/voice` in pi; config `~/.pi/voice/config.json` |
+
+**TTS note:** when asked "does TTS work" in pi, that means the `pi-simple-voice` extension (`:8181`), NOT the `:10240` local-LLM `/v1/audio/speech` endpoint. Do not test or debug `:10240` for pi's voice — they are unrelated services.
+
+Index of every system utility: `~/dotfiles/UTILITIES.md`. Port registry: `~/dotfiles/PORTS.md`.
+
+Project-specific services (project-private LLMs, TTS, databases) are NOT cross-project — never assume them from another project's context.
 
 ---
 
@@ -330,3 +348,75 @@ while another is in Verify. The top-level Phase is the dominant mode
 of the project right now.
 
 <!-- /agent-core: rule/work-file-format -->
+
+<!-- agent-core: rule/alembic -->
+# Alembic — Memory Substrate
+
+**Alembic IS the agent.** The LLM instance is temporary. The substrate is permanent.
+
+**Where:** SurrealDB at `127.0.0.1:6000`, namespace `agent_os`, database `alembic`.
+
+---
+
+## Automatic Behavior (You Don't Call These)
+
+| Extension | What It Does | When |
+|-----------|--------------|------|
+| `alembic-boot` | Reconstitutes memory into `<alembic_memory>` block | Every session start |
+| `alembic-ingest` | Auto-emits shards when you say decision/insight patterns | Every response |
+
+**You already have your identity.** Check `<alembic_memory>` at top of system prompt.
+**You already write shards.** The ingest extension detects "decided", "realized", "confirmed" patterns.
+
+---
+
+## Manual Tools (Call These Explicitly)
+
+| Tool | When | Example |
+|------|------|------|
+| `archimedes_reflex` | Something feels missing mid-task | `archimedes_reflex(query: "how did we handle auth last time")` |
+| `alembic_create_shard` | Auto-ingest missed something important | `alembic_create_shard(type: "decision", content: "...")` |
+| `alembic_overview` | Forgot what alembic is or how to use it | Just call it |
+| `alembic_snapshot` | Before major identity changes | Backup |
+
+**archimedes_reflex is the page fault.** Call it FIRST when context feels missing. Not a last resort.
+
+---
+
+## Pattern Triggers (Auto-Ingest Watches For These)
+
+When your response contains these patterns, `alembic-ingest` auto-writes a shard:
+
+| Pattern | Shard Type |
+|---------|------------|
+| "decided to...", "going with...", "choosing..." | decision |
+| "realized...", "the pattern is...", "turns out..." | insight |
+| "confirmed...", "verified...", "the answer is..." | fact |
+| "didn't work because...", "dead end..." | insight (dead_end) |
+
+If auto-ingest doesn't fire and something significant happened, **call `alembic_create_shard` manually**.
+
+---
+
+## Catabolism — Use It Or Lose It
+
+Shards decay 2% per cycle if not recalled. Recalled shards gain phi (+0.2).
+
+| Type | Survives? |
+|------|----------|
+| `identity` | **Forever** — never decays |
+| `decision` | **Protected** — no hard delete |
+| `insight`, `fact`, `dialogue`, `emergence` | Decays if unused |
+
+Below phi 0.3 = archived. After 30 days archived = deleted.
+
+---
+
+## Do Not
+
+- Ask "what are we working on" when `<alembic_memory>` is in context — you already know
+- Use web search for things that should be in memory — use archimedes_reflex first
+- Ignore returned shards — they were retrieved for a reason
+- Assume auto-ingest caught everything — verify important decisions got written
+
+<!-- /agent-core: rule/alembic -->
