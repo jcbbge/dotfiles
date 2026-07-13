@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>SurrealDB — the all-encompassing data substrate (documents, relational, graph, vectors, time-series). Every project connects here instead of provisioning its own DB.</string>
+        <key>Port</key>
+        <string>6000</string>
+        <key>Tier</key>
+        <string>system</string>
+        <key>Endpoint</key>
+        <string>http://127.0.0.1:6000 (HTTP), ws://127.0.0.1:6000/rpc (WS)</string>
+        <key>Storage</key>
+        <string>rocksdb:///Users/jrg/surreal/data</string>
+    </dict>
     <key>Label</key>
     <string>com.surrealdb.server</string>
     <key>ProgramArguments</key>

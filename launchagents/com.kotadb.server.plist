@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>KotaDB code intelligence server (symbols, deps, change-impact, decisions). HTTP MCP endpoint used by agents.</string>
+        <key>Port</key>
+        <string>7001</string>
+        <key>Tier</key>
+        <string>system</string>
+        <key>Endpoint</key>
+        <string>http://127.0.0.1:7001/mcp</string>
+        <key>Runs</key>
+        <string>bun run ~/kotadb/app/src/cli.ts --toolset full</string>
+    </dict>
     <key>Label</key>
     <string>com.kotadb.server</string>
     

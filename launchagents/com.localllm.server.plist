@@ -2,6 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>mlx-omni-server — OpenAI-compatible local inference (embeddings, chat, TTS, image). Serves Qwen3-Embedding-4B, LateOn-Code-edge, Qwen3-32B. Use for non-frontier workloads.</string>
+        <key>Port</key>
+        <string>10240</string>
+        <key>Tier</key>
+        <string>system</string>
+        <key>Endpoint</key>
+        <string>http://127.0.0.1:10240/v1</string>
+    </dict>
     <key>Label</key>
     <string>com.localllm.server</string>
     <key>ProgramArguments</key>

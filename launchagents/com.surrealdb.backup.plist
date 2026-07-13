@@ -2,6 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>Scheduled backup of the SurrealDB rocksdb store via ~/surreal/backup.sh.</string>
+        <key>Tier</key>
+        <string>system</string>
+        <key>Port</key>
+        <string>n/a</string>
+    </dict>
     <key>Label</key>
     <string>com.surrealdb.backup</string>
     <key>ProgramArguments</key>

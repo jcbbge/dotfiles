@@ -2,6 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>Alembic memory substrate daemon — autonomous dream/synthesis, phi-decay catabolism, cross-domain emergence over the SurrealDB agent_os/alembic DB.</string>
+        <key>Tier</key>
+        <string>system</string>
+        <key>Port</key>
+        <string>n/a</string>
+        <key>Runs</key>
+        <string>node --import tsx ~/alembic/src/core/dream-daemon-v2.ts</string>
+    </dict>
     <key>Label</key>
     <string>com.alembic.dream-daemon</string>
     <key>ProgramArguments</key>

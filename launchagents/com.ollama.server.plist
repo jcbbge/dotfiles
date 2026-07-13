@@ -2,6 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>Ollama local model runner (upstream default port).</string>
+        <key>Port</key>
+        <string>11434</string>
+        <key>Tier</key>
+        <string>project</string>
+        <key>Endpoint</key>
+        <string>http://127.0.0.1:11434</string>
+    </dict>
     <key>Label</key>
     <string>com.ollama.server</string>
     <key>ProgramArguments</key>
