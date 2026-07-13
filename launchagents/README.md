@@ -21,12 +21,6 @@ between machines.
 | `com.localllm.server.plist` | mlx-omni-server (OpenAI-compatible LLM) | 10240 | KeepAlive | [LOCALLLM.md](./LOCALLLM.md) |
 | `com.ollama.server.plist` | Ollama | 11434 | on-demand | — |
 
-### Belvedere (project-specific — do NOT use from other projects)
-| Plist | Service | Port | Reference |
-|-------|---------|------|-----------|
-| `com.belvedere.llm-server.plist` | MLX inference server | 8800 | [BELVEDERE.md](./BELVEDERE.md) |
-| `com.belvedere.tts-server.plist` | Kokoro TTS | 7200 | [BELVEDERE.md](./BELVEDERE.md) |
-
 ## Adding / updating a service
 
 1. Create or edit the plist **in this directory**.
@@ -45,5 +39,5 @@ between machines.
    ```
 5. Verify:
    ```bash
-   launchctl list | grep -iE 'surreal|alembic|kotadb|localllm|belvedere|ollama'
+   launchctl list | grep -iE 'surreal|alembic|kotadb|localllm|ollama'
    ```
