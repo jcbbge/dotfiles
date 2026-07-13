@@ -1,48 +1,49 @@
-# LaunchAgents (brain stack)
+# LaunchAgents
 
-Do **not** blindly copy plist files between machines. Existing plists reference absolute paths and usernames.
+macOS `launchd` service definitions for the always-on local stack.
 
-## Managed services to recreate
+Live plists in `~/Library/LaunchAgents/` are **symlinks** into this directory,
+so editing the file here IS editing the loaded service. Never let them drift
+into standalone copies again — if you add a new service, put the plist here and
+symlink it into `~/Library/LaunchAgents/`.
 
-### System Services (all-encompassing, plug-and-play, every project connects here)
-- `com.surrealdb.server.plist` — SurrealDB on port 6000 — see [SURREALDB.md](./SURREALDB.md)
-- `com.localllm.server.plist` — mlx-omni-server (OpenAI-compatible LLM) on port 10240 — see [LOCALLLM.md](./LOCALLLM.md)
+Plists reference absolute paths and the current username; do not blindly copy
+between machines.
 
-### Brain Stack
-- `dev.brain.executor.plist`
-- `com.jcbbge.anima-mcp.plist`
-- `com.jcbbge.dev-brain-mcp.plist`
-- `com.jcbbge.kotadb-app.plist`
-- `dev.substrate.mcp.plist`
-- `dev.brain.subagent-mcp.plist`
-- `dev.brain.surreal.plist`
-- `dev.anima.curiosity-worker.plist`
-- `dev.anima.synthesis-daemon.plist`
-- `dev.anima.emit.plist`
-- `dev.brain.ejection.plist`
-- `dev.brain.process-watchdog.plist`
+## Services (tracked here + symlinked live)
+
+| Plist | Service | Port | Status | Reference |
+|-------|---------|------|--------|-----------|
+| `com.surrealdb.server.plist` | SurrealDB (memory substrate) | 6000 | KeepAlive | [SURREALDB.md](./SURREALDB.md) |
+| `com.surrealdb.backup.plist` | SurrealDB scheduled backup | — | scheduled | [SURREALDB.md](./SURREALDB.md) |
+| `com.alembic.dream-daemon.plist` | Alembic dream/synthesis daemon | — | KeepAlive | `~/alembic` |
+| `com.kotadb.server.plist` | KotaDB code intelligence (HTTP MCP) | 7001 | KeepAlive | — |
+| `com.localllm.server.plist` | mlx-omni-server (OpenAI-compatible LLM) | 10240 | KeepAlive | [LOCALLLM.md](./LOCALLLM.md) |
+| `com.ollama.server.plist` | Ollama | 11434 | on-demand | — |
 
 ### Belvedere (project-specific — do NOT use from other projects)
-- `com.belvedere.llm-server.plist` — MLX inference server (port 8800) — see [BELVEDERE.md](./BELVEDERE.md)
-- `com.belvedere.tts-server.plist` — Kokoro TTS (port 7200)
+| Plist | Service | Port | Reference |
+|-------|---------|------|-----------|
+| `com.belvedere.llm-server.plist` | MLX inference server | 8800 | [BELVEDERE.md](./BELVEDERE.md) |
+| `com.belvedere.tts-server.plist` | Kokoro TTS | 7200 | [BELVEDERE.md](./BELVEDERE.md) |
 
-## Install flow
+## Adding / updating a service
 
-1. Create or update each plist in `~/Library/LaunchAgents/` with machine-local paths.
-2. Validate plist syntax:
+1. Create or edit the plist **in this directory**.
+2. Symlink it live (first time only):
+   ```bash
+   ln -s ~/dotfiles/launchagents/<name>.plist ~/Library/LaunchAgents/<name>.plist
+   ```
+3. Validate syntax:
    ```bash
    plutil -lint ~/Library/LaunchAgents/<name>.plist
    ```
-3. Load service:
+4. Load / reload:
    ```bash
-   launchctl load ~/Library/LaunchAgents/<name>.plist
+   launchctl load ~/Library/LaunchAgents/<name>.plist         # first load
+   launchctl kickstart -k gui/$(id -u)/<label>                # reload after edit
    ```
-4. Verify:
+5. Verify:
    ```bash
-   launchctl list | grep -E 'anima|dev.brain|substrate|kotadb|surreal|belvedere'
+   launchctl list | grep -iE 'surreal|alembic|kotadb|localllm|belvedere|ollama'
    ```
-
-## Notes
-
-- Executor gateway is the single MCP entry point on `:8788`.
-- Brain-layer ports are internal; harnesses should not call them directly.

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.kotadb.server</string>
+    
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/jrg/.bun/bin/bun</string>
+        <string>run</string>
+        <string>/Users/jrg/kotadb/app/src/cli.ts</string>
+        <string>--port</string>
+        <string>7001</string>
+        <string>--toolset</string>
+        <string>full</string>
+    </array>
+    
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>KOTADB_PATH</key>
+        <string>/Users/jrg/.kotadb/kota.db</string>
+        <key>PATH</key>
+        <string>/Users/jrg/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+    
+    <key>RunAtLoad</key>
+    <true/>
+    
+    <key>KeepAlive</key>
+    <true/>
+    
+    <key>StandardOutPath</key>
+    <string>/Users/jrg/.kotadb/server.log</string>
+    
+    <key>StandardErrorPath</key>
+    <string>/Users/jrg/.kotadb/server.err</string>
+    
+    <key>WorkingDirectory</key>
+    <string>/Users/jrg/kotadb</string>
+</dict>
+</plist>
