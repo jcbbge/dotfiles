@@ -8,7 +8,7 @@
 |-------|------|------|---------|------------------|----------|---------|
 | `com.alembic.dream-daemon` | n/a | system | loaded | — | — | Alembic memory substrate daemon — autonomous dream/synthesis, phi-decay catabolism, cross-domain emergence over the SurrealDB agent_os/alembic DB. |
 | `com.kotadb.server` | 7001 | system | loaded | bun(63551) PUBLIC(*) | http://127.0.0.1:7001/mcp | KotaDB code intelligence server (symbols, deps, change-impact, decisions). HTTP MCP endpoint used by agents. |
-| `com.localllm.server` | 10240 | system | loaded | python3.1(1422) 127.0.0.1 | http://127.0.0.1:10240/v1 | mlx-omni-server — OpenAI-compatible local inference (embeddings, chat, TTS, image). Serves Qwen3-Embedding-4B, LateOn-Code-edge, Qwen3-32B. Use for non-frontier workloads. |
+| `com.localllm.server` | 10240 | system | loaded | python3.1(1422) 127.0.0.1 | http://127.0.0.1:10240/v1 | mlx-omni-server — OpenAI-compatible local inference (embeddings, chat, TTS, image). Serves Qwen3-4B-Instruct, Qwen3-Embedding-4B, LateOn-Code-edge. Use for non-frontier workloads. |
 | `com.ollama.server` | 11434 | project | NOT-loaded | DOWN | http://127.0.0.1:11434 | Ollama local model runner (upstream default port). |
 | `com.surrealdb.backup` | n/a | system | loaded | — | — | Scheduled backup of the SurrealDB rocksdb store via ~/surreal/backup.sh. |
 | `com.surrealdb.server` | 6000 | system | loaded | surreal(60235) 127.0.0.1 | http://127.0.0.1:6000 (HTTP), ws://127.0.0.1:6000/rpc (WS) | SurrealDB — the all-encompassing data substrate (documents, relational, graph, vectors, time-series). Every project connects here instead of provisioning its own DB. |

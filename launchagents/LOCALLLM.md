@@ -30,14 +30,12 @@ Independent of any one project. Plug-and-play. Always-on at login. If a project,
 - **Speech** — TTS via `/v1/audio/speech`, transcription via `/v1/audio/transcriptions`
 - **Image generation** — Flux-series via `/v1/images/generations`
 
-## Do NOT use this for (yet)
+## Do NOT use this for
 
-- **Heavy code generation** — the on-disk models are 8B class; use a real coding agent for serious code work
-- **Long-form reasoning chains** — small reasoning models burn context fast
-- **Latency-critical hot paths** — first-call cold-start can be 1–3s while a model loads
+- **Latency-critical hot paths** — first-call cold-start can be 3-10s while a model loads
 - **Concurrent multi-user serving** — single-process FastAPI; one heavy generation at a time
 
-If your workload outgrows this, run your own dedicated server. Don't make this one bigger.
+If your workload outgrows this, run your own dedicated server.
 
 ---
 
@@ -45,16 +43,28 @@ If your workload outgrows this, run your own dedicated server. Don't make this o
 
 mlx-omni-server auto-discovers MLX-format models in `~/.cache/huggingface/hub/`. Hit `/v1/models` for the live list.
 
-**Currently on disk:**
+**Currently serving (verified 2026-07-18 against live `/v1/models`):**
 
-| Model ID | Purpose |
-|---|---|
-| `mlx-community/Qwen3-8B-4bit` | General-purpose chat, structured output, light reasoning |
-| `mlx-community/Qwen2.5-3B-Instruct-4bit` | Fast/cheap chat, tagging, classification |
-| `mlx-community/Qwen3-Embedding-4B-4bit-DWQ` | Text embeddings (2560-dim) |
-| `lightonai/LateOn-Code-edge` | Code-edge retrieval embedding |
+| Model ID | Purpose | Status |
+|---|---|---|
+| `mlx-community/Qwen3-4B-Instruct-2507-4bit` | General-purpose chat, summarization, structured output (instruct, no reasoning trace) | OK |
+| `mlx-community/Qwen3-Embedding-4B-4bit-DWQ` | Text embeddings (2560-dim) | OK |
+| `lightonai/LateOn-Code-edge` | Code embedding | OK |
 
-To add a model: download/convert to MLX format into the HF cache, then it's auto-discovered on the next request. No restart required.
+> The heavy `mlx-community/Qwen3-32B-4bit` (~17GB) was **removed 2026-07-18**: it
+> generated at only ~4.7 tok/s and pinned the GPU for minutes per call, cooking
+> the laptop for what are non-frontier summarize-and-format workloads. Replaced
+> by the 4B instruct model above (~19x faster, far cooler). The broken
+> metadata-only `Qwen3-8B-4bit` stub was removed at the same time. Re-download
+> either with `hf download <repo>` if a heavier model is ever needed again.
+
+**Support models (not served directly):**
+
+| Model ID | Size | Purpose |
+|---|---|---|
+| `mlx-community/S3TokenizerV3` | 923MB | Audio codec for mlx-audio/f5-tts TTS pipeline |
+
+To add a model: download/convert to MLX format into the HF cache, then it's auto-discovered on the next request. No restart required. The HF cache must contain `model.safetensors` (or sharded `model-XXXXX-of-YYYYY.safetensors` files matching `model.safetensors.index.json`); a metadata-only download (index without shards) will surface as HTTP 500 on first request because the server runs with `HF_HUB_OFFLINE=1` and cannot complete a partial download at runtime.
 
 ---
 
@@ -65,7 +75,7 @@ Recommended exports for any project that consumes the system LLM:
 ```bash
 export LOCAL_LLM_BASE_URL=http://127.0.0.1:10240/v1
 export LOCAL_LLM_API_KEY=local
-export LOCAL_LLM_CHAT_MODEL=mlx-community/Qwen3-8B-4bit
+export LOCAL_LLM_CHAT_MODEL=mlx-community/Qwen3-4B-Instruct-2507-4bit
 export LOCAL_LLM_EMBEDDING_MODEL=mlx-community/Qwen3-Embedding-4B-4bit-DWQ
 ```
 
@@ -83,7 +93,7 @@ curl http://127.0.0.1:10240/v1/models | jq
 curl -X POST http://127.0.0.1:10240/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "mlx-community/Qwen3-8B-4bit",
+    "model": "mlx-community/Qwen3-32B-4bit",
     "messages": [{"role": "user", "content": "Reply with: OK"}],
     "max_tokens": 32
   }'
@@ -111,7 +121,7 @@ client = OpenAI(
 
 # Chat
 resp = client.chat.completions.create(
-    model="mlx-community/Qwen3-8B-4bit",
+    model="mlx-community/Qwen3-4B-Instruct-2507-4bit",
     messages=[{"role": "user", "content": "Summarize: ..."}],
     max_tokens=512,
 )
@@ -147,12 +157,13 @@ const vector = data[0].embedding;
 
 ## Reasoning-model gotcha
 
-Qwen3 family models emit `<think>...</think>` blocks before answering. If your call uses a small `max_tokens` budget, the entire response may be consumed by the chain-of-thought. Two coping strategies:
+Qwen3 family models emit `<think>...</think>` blocks before answering. Three coping strategies:
 
-1. **Bump max_tokens** — give the model 1024+ tokens for reasoning + answer.
-2. **Strip thinking blocks** — `text.replace(/<think>[\s\S]*?<\/think>/g, "")` before parsing structured output.
+1. **Disable thinking** — prepend `/no_think` to the user message. The model will emit an empty `<think>\n</think>` block then answer directly.
+2. **Bump max_tokens** — give the model 2048+ tokens for reasoning + answer.
+3. **Strip thinking blocks** — `text.replace(/<think>[\s\S]*?<\/think>/g, "")` before parsing structured output.
 
-Both at once is fine.
+For content generation, prefer `/no_think` to save tokens. For complex reasoning, let it think.
 
 ---
 
@@ -219,4 +230,5 @@ It's probably **a project's** server, not the system one. The system LLM lives a
 
 ---
 
-*Last updated: 2026-05-13*
+*Last updated: 2026-06-03*
+*Model upgrade: Qwen3-8B-4bit → Qwen3-32B-4bit (4x capacity, ~18GB, M5 64GB)*
