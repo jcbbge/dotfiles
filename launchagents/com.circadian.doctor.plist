@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>Circadian health watchdog — runs src/doctor.ts --alert twice daily at 09:05 and 21:05 (5 min after each REM slot). If any check is FAIL (scheduler dead, rem stale, LLM unreachable, mind repo broken, sleep pipeline stuck), it posts a message to the tower bus (~/.tower/board.jsonl) so the failure surfaces in the developer's next agent session automatically. Silent failure is the enemy; this is the mouth that speaks when the metabolism stops.</string>
+        <key>Tier</key>
+        <string>system</string>
+        <key>Port</key>
+        <string>n/a</string>
+        <key>Runs</key>
+        <string>bun /Users/jrg/circadian/src/doctor.ts --alert (one-shot, 09:05 and 21:05 daily)</string>
+    </dict>
+    <key>Label</key>
+    <string>com.circadian.doctor</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/jrg/.bun/bin/bun</string>
+        <string>/Users/jrg/circadian/src/doctor.ts</string>
+        <string>--alert</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict>
+            <key>Hour</key>
+            <integer>9</integer>
+            <key>Minute</key>
+            <integer>5</integer>
+        </dict>
+        <dict>
+            <key>Hour</key>
+            <integer>21</integer>
+            <key>Minute</key>
+            <integer>5</integer>
+        </dict>
+    </array>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>/Users/jrg/circadian/logs/doctor.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/jrg/circadian/logs/doctor.error.log</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/Users/jrg/.bun/bin</string>
+        <key>CIRCADIAN_HOME</key>
+        <string>/Users/jrg/circadian</string>
+    </dict>
+    <key>WorkingDirectory</key>
+    <string>/Users/jrg/circadian</string>
+</dict>
+</plist>
