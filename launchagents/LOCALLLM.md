@@ -232,3 +232,17 @@ It's probably **a project's** server, not the system one. The system LLM lives a
 
 *Last updated: 2026-06-03*
 *Model upgrade: Qwen3-8B-4bit → Qwen3-32B-4bit (4x capacity, ~18GB, M5 64GB)*
+
+---
+
+## Known issues & local patches
+
+### PATCHED 2026-07-23: rich markup crash on bracketed payloads — ROOT CAUSE of repeated client "empty content" failures
+
+`venv/lib/python3.11/site-packages/mlx_omni_server/utils/logger.py` sets `markup=True` on its RichHandler. The request/response logging middleware logs raw user payloads; any prompt containing `[...]` sequences resembling rich markup (e.g. bracketed paths `[/Users/.../stop-guard.mjs]`) raised `rich.errors.MarkupError` mid-request, and the API returned 500 / an empty SSE stream — clients saw "local LLM returned empty content" while `/v1/models` kept returning 200. Proven by controlled A/B probe 2026-07-23 (bracketed payload → 500 + MarkupError; identical words without brackets → clean completion). This was the hidden cause of Circadian's overnight episode loss (graze/sleep/REM failures 00:46–05:04).
+
+Local fix in place: `markup=False` (patched in site-packages, service restarted via `launchctl kickstart -k gui/$UID/com.localllm.server`). **Re-apply after every mlx-omni-server upgrade** — site-packages is not persistent. Upstream issue TODO: github.com/madroidmaq/mlx-omni-server.
+
+### KNOWN 2026-07-23: finish_reason misreport — truncation undetectable
+
+This build reports `finish_reason: "stop"` even when output is cut at `max_tokens` (proven at max_tokens 2/3/5/16, stream and non-stream; output cut mid-sentence with completion_tokens = max_tokens−1). Clients cannot detect truncation via finish_reason — budget `max_tokens` generously and validate structural completeness instead.
