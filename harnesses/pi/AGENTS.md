@@ -420,3 +420,18 @@ Below phi 0.3 = archived. After 30 days archived = deleted.
 - Assume auto-ingest caught everything — verify important decisions got written
 
 <!-- /agent-core: rule/alembic -->
+
+---
+
+## Tower doorbell (2026-07-27, hard rule, all harnesses)
+
+Anything the USER must see — a deliverable, a gate, a blocking question — is
+posted to the Tower bus (file append to `~/.tower/board.jsonl`, or the MCP
+tools where available) AND rings the doorbell in the same breath:
+`herdr notification show "<title>" --body "<one line>" --sound request`.
+The Tower message is the letter; the notification is the doorbell — a
+deliverable without its notification waits on a coordinator relay leg that may
+be asleep. Same rule for prompts sent to other Herdr panes: delivery is not
+delivery until the target's agent_status flips to `working` (text can sit
+buffered as `[Pasted text #N]`, unsent, even on an idle pane — see the herdr
+skill's verify-submit step).

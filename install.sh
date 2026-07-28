@@ -35,6 +35,39 @@ link_file() {
   echo "Linked $target -> $source"
 }
 
+# copy_if_missing — the ONLY way this installer moves harness config into a
+# live home directory (2026-07-27, non-negotiable). A plain cp here is what
+# kept clobbering live fixes with the stale template: pi extensions were wiped
+# repeatedly, and a blind re-run would have stomped ~/.claude/settings.json and
+# CLAUDE.md too. Doctrine (same as circadian's installer): NEVER clobber what
+# exists — fill in what is missing, and WARN loudly on drift so divergence is
+# a visible fact instead of a silent overwrite. To intentionally update a live
+# file from the template, delete the live file first (or reconcile by hand) —
+# destruction must be a deliberate act, never a side effect of installing.
+copy_if_missing() {
+  local source="$1"
+  local target="$2"
+  mkdir -p "$(dirname "$target")"
+  if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+    cp "$source" "$target"
+    echo "Installed $target"
+  elif ! diff -q "$source" "$target" >/dev/null 2>&1; then
+    warn "DRIFT: $target differs from template $source — left untouched (reconcile by hand)"
+  fi
+}
+
+# copy_dir_if_missing — per-file copy_if_missing over a glob of files.
+copy_dir_if_missing() {
+  local source_glob="$1"
+  local target_dir="$2"
+  mkdir -p "$target_dir"
+  local f
+  for f in $source_glob; do
+    [ -e "$f" ] || continue
+    copy_if_missing "$f" "$target_dir/$(basename "$f")"
+  done
+}
+
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "This installer supports macOS only."
   exit 1
@@ -82,24 +115,23 @@ cp "$ROOT_DIR/git/.gitignore_global" "$HOME/.gitignore_global"
 log "Installing harness configs"
 # Claude Desktop
 mkdir -p "$HOME/Library/Application Support/Claude"
-cp "$ROOT_DIR/harnesses/claude-desktop/claude_desktop_config.json" "$HOME/Library/Application Support/Claude/claude_desktop_config.json"
+copy_if_missing "$ROOT_DIR/harnesses/claude-desktop/claude_desktop_config.json" "$HOME/Library/Application Support/Claude/claude_desktop_config.json"
 
-# Claude Code
+# Claude Code — live settings.json/CLAUDE.md are edited by the harness and by
+# working sessions; the template is a NEW-MACHINE seed, never an overwrite.
 mkdir -p "$HOME/.claude/hooks"
-cp "$ROOT_DIR/harnesses/claude-code/settings.json" "$HOME/.claude/settings.json"
-cp "$ROOT_DIR/harnesses/claude-code/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
-cp "$ROOT_DIR/harnesses/claude-code/hooks/"*.sh "$HOME/.claude/hooks/"
-chmod +x "$HOME/.claude/hooks/"*.sh
+copy_if_missing "$ROOT_DIR/harnesses/claude-code/settings.json" "$HOME/.claude/settings.json"
+copy_if_missing "$ROOT_DIR/harnesses/claude-code/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+copy_dir_if_missing "$ROOT_DIR/harnesses/claude-code/hooks/*.sh" "$HOME/.claude/hooks"
+chmod +x "$HOME/.claude/hooks/"*.sh 2>/dev/null || true
 
 # OpenCode
-mkdir -p "$HOME/.config/opencode/plugins"
-cp "$ROOT_DIR/harnesses/opencode/opencode.json" "$HOME/.config/opencode/opencode.json"
-cp "$ROOT_DIR/harnesses/opencode/plugins/"*.ts "$HOME/.config/opencode/plugins/"
+copy_if_missing "$ROOT_DIR/harnesses/opencode/opencode.json" "$HOME/.config/opencode/opencode.json"
+copy_dir_if_missing "$ROOT_DIR/harnesses/opencode/plugins/*.ts" "$HOME/.config/opencode/plugins"
 
-# pi
-mkdir -p "$HOME/.pi/agent/extensions"
-cp "$ROOT_DIR/harnesses/pi/settings.json" "$HOME/.pi/agent/settings.json"
-cp "$ROOT_DIR/harnesses/pi/extensions/"*.ts "$HOME/.pi/agent/extensions/"
+# pi — the original victim: live extensions were wiped by the old blind cp.
+copy_if_missing "$ROOT_DIR/harnesses/pi/settings.json" "$HOME/.pi/agent/settings.json"
+copy_dir_if_missing "$ROOT_DIR/harnesses/pi/extensions/*.ts" "$HOME/.pi/agent/extensions"
 # perplexity extension: SYMLINK (not cp) so the dotfiles copy is the single
 # source of truth. A plain cp here is what kept clobbering live fixes with the
 # stale template — link_file backs up any existing copy, then links.
