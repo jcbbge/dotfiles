@@ -14,9 +14,6 @@ between machines.
 
 | Plist | Service | Port | Status | Reference |
 |-------|---------|------|--------|-----------|
-| `com.surrealdb.server.plist` | SurrealDB (memory substrate) | 6000 | KeepAlive | [SURREALDB.md](./SURREALDB.md) |
-| `com.surrealdb.backup.plist` | SurrealDB scheduled backup | — | scheduled | [SURREALDB.md](./SURREALDB.md) |
-| `com.alembic.dream-daemon.plist` | Alembic dream/synthesis daemon | — | KeepAlive | `~/alembic` |
 | `com.kotadb.server.plist` | KotaDB code intelligence (HTTP MCP) | 7001 | KeepAlive | — |
 | `com.localllm.server.plist` | mlx-omni-server (OpenAI-compatible LLM) | 10240 | KeepAlive | [LOCALLLM.md](./LOCALLLM.md) |
 | `com.ollama.server.plist` | Ollama | 11434 | on-demand | — |
@@ -39,5 +36,5 @@ between machines.
    ```
 5. Verify:
    ```bash
-   launchctl list | grep -iE 'surreal|alembic|kotadb|localllm|ollama'
+   launchctl list | grep -iE 'kotadb|localllm|ollama'
    ```

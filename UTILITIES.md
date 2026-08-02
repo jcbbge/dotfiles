@@ -10,28 +10,9 @@ The plug-and-play infrastructure every project on this machine can rely on. If y
 
 | Need | Use this | Endpoint | Single source of truth |
 |---|---|---|---|
-| **Store anything** (records, documents, graphs, embeddings, time-series, audit logs) | SurrealDB | `http://127.0.0.1:6000` (HTTP), `ws://127.0.0.1:6000/rpc` (WS) | [`launchagents/SURREALDB.md`](./launchagents/SURREALDB.md) |
 | **Local LLM inference** (embeddings, categorization, summarization, light reasoning, TTS, image gen) | mlx-omni-server | `http://127.0.0.1:10240/v1` (OpenAI-compatible) | [`launchagents/LOCALLLM.md`](./launchagents/LOCALLLM.md) |
 
-Both are launchd-managed, RunAtLoad, restart-resilient. No project needs to start them.
-
----
-
-## SurrealDB — the all-encompassing data substrate
-
-**Use it for everything that needs persistence**, regardless of shape:
-
-- Document store, relational rows, graph edges, vector embeddings, time-series, audit logs — one engine, one connection, one query language.
-- Each project gets its own **namespace** (`belvedere`, `strudel`, `arc`, …). That's the tenant boundary.
-- Within a namespace, carve out databases (`db=bakery`, `db=oven`, …) as needed.
-- If you find yourself spinning up SQLite, Postgres, Redis, Chroma, Qdrant, Neo4j, etc. *just because* — stop. Use Surreal.
-
-```bash
-# Quick health check
-curl http://127.0.0.1:6000/health
-```
-
-Full reference: [`launchagents/SURREALDB.md`](./launchagents/SURREALDB.md).
+It is launchd-managed, RunAtLoad, restart-resilient. No project needs to start it.
 
 ---
 

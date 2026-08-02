@@ -43,13 +43,13 @@ If your workload outgrows this, run your own dedicated server.
 
 mlx-omni-server auto-discovers MLX-format models in `~/.cache/huggingface/hub/`. Hit `/v1/models` for the live list.
 
-**Currently serving (verified 2026-07-18 against live `/v1/models`):**
+**Currently serving (verified 2026-08-02 against live `/v1/models`):**
 
 | Model ID | Purpose | Status |
 |---|---|---|
 | `mlx-community/Qwen3-4B-Instruct-2507-4bit` | General-purpose chat, summarization, structured output (instruct, no reasoning trace) | OK |
 | `mlx-community/Qwen3-Embedding-4B-4bit-DWQ` | Text embeddings (2560-dim) | OK |
-| `lightonai/LateOn-Code-edge` | Code embedding | OK |
+| `mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit` | Heavier MoE chat (~3B active params — fast, unlike the removed dense 32B) | OK |
 
 > The heavy `mlx-community/Qwen3-32B-4bit` (~17GB) was **removed 2026-07-18**: it
 > generated at only ~4.7 tok/s and pinned the GPU for minutes per call, cooking
@@ -58,11 +58,11 @@ mlx-omni-server auto-discovers MLX-format models in `~/.cache/huggingface/hub/`.
 > metadata-only `Qwen3-8B-4bit` stub was removed at the same time. Re-download
 > either with `hf download <repo>` if a heavier model is ever needed again.
 
-**Support models (not served directly):**
-
-| Model ID | Size | Purpose |
-|---|---|---|
-| `mlx-community/S3TokenizerV3` | 923MB | Audio codec for mlx-audio/f5-tts TTS pipeline |
+> **Qwen-only policy (2026-08-02):** all non-Qwen models were purged from the
+> cache — `lightonai/LateOn-Code-edge` (code embedding), the incomplete
+> `chatterbox-turbo-4bit` / `Dia-1.6B-fp16` TTS stubs, and `S3TokenizerV3`.
+> If code embedding or TTS is needed again, re-download deliberately and
+> update this table.
 
 To add a model: download/convert to MLX format into the HF cache, then it's auto-discovered on the next request. No restart required. The HF cache must contain `model.safetensors` (or sharded `model-XXXXX-of-YYYYY.safetensors` files matching `model.safetensors.index.json`); a metadata-only download (index without shards) will surface as HTTP 500 on first request because the server runs with `HF_HUB_OFFLINE=1` and cannot complete a partial download at runtime.
 

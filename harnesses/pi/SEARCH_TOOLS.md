@@ -1,15 +1,23 @@
 # Search & Code Reference Tools
 
+> **2026-08-02 — DRIFT NOTICE:** the pi `smart_search` extension documented in
+> §3 was never installed and all its copies were deleted. The canonical search
+> router is the Claude Code **super-search** skill (`~/.claude/skills/super-search/`).
+> In pi, use the individual layers directly: `grep` (ripgrep), strudel utensils
+> (`colgrep`, `kotadb`, `bigfile`, `composto`), `coraline` CLI. §3 is kept for
+> reference only; a full rewrite of this guide is pending.
+
 This guide covers when to use each tool for searching code and getting code references.
 
 ## Ports Configuration
 
 | Service | Port | Notes |
 |--------|------|-------|
-| KotaDB (HTTP, optional) | 3000 | `cd ~/kotadb/app && bun run src/index.ts` |
+| KotaDB (HTTP MCP, always-on) | 7001 | launch agent `com.kotadb.server` |
 
-KotaDB is primarily accessed via **stdio** (Claude Code MCP) or directly via the HTTP server.
-No executor needed — KotaDB is wired directly.
+KotaDB is accessed via the single always-on HTTP MCP server at `:7001` — Claude Code
+(`mcp__kotadb__*`, http registration in `~/.claude.json`), pi (`kotadb` utensil), and the
+super-search skill all share it.
 
 ---
 
@@ -166,18 +174,12 @@ smart_search(pattern: "function.*validate")                    # ripgrep — exa
 
 ### MCP Config (Claude Code)
 
-Located at `~/.claude/mcp.json`:
+Registered in `~/.claude.json` as an http server pointing at the always-on launch agent:
 
 ```json
 {
   "mcpServers": {
-    "kotadb": {
-      "command": "/Users/jrg/.bun/bin/bun",
-      "args": ["run", "/Users/jrg/kotadb/app/src/cli.ts", "--stdio", "--toolset", "full"],
-      "env": {
-        "KOTADB_PATH": "/Users/jrg/.kotadb/kota.db"
-      }
-    }
+    "kotadb": { "type": "http", "url": "http://127.0.0.1:7001/mcp" }
   }
 }
 ```

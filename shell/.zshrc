@@ -129,11 +129,6 @@ compdef _bookmark_cd_completion cd
 # Environment Variables
 # ============================================
 
-# SurrealDB — standalone service, app-agnostic (port 6000)
-export SURREAL_URL=ws://127.0.0.1:6000/rpc
-export SURREAL_USER=root
-export SURREAL_PASS=surreal
-
 # Ollama
 export OLLAMA_URL=http://127.0.0.1:11434
 

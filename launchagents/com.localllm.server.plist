@@ -5,7 +5,7 @@
     <key>_Metadata</key>
     <dict>
         <key>Purpose</key>
-        <string>mlx-omni-server — OpenAI-compatible local inference (embeddings, chat, TTS, image). Serves Qwen3-4B-Instruct (chat), Qwen3-Embedding-4B, LateOn-Code-edge. Use for non-frontier workloads.</string>
+        <string>mlx-omni-server — OpenAI-compatible local inference (embeddings, chat, TTS, image). Serves Qwen3-4B-Instruct (chat), Qwen3-30B-A3B-Instruct (heavy chat), Qwen3-Embedding-4B. Use for non-frontier workloads.</string>
         <key>Port</key>
         <string>10240</string>
         <key>Tier</key>
@@ -37,7 +37,7 @@
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
-    <false/>
+    <true/>
     <key>WorkingDirectory</key>
     <string>/Users/jrg/local-llm</string>
     <key>StandardOutPath</key>
