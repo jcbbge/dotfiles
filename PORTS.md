@@ -6,7 +6,6 @@
 
 | Label | Port | Tier | launchd | Live (proc/addr) | Endpoint | Purpose |
 |-------|------|------|---------|------------------|----------|---------|
-| `com.kotadb.server` | 7001 | system | loaded | bun(63551) PUBLIC(*) | http://127.0.0.1:7001/mcp | KotaDB code intelligence server (symbols, deps, change-impact, decisions). HTTP MCP endpoint used by agents. |
 | `com.localllm.server` | 10240 | system | loaded | python3.1(1422) 127.0.0.1 | http://127.0.0.1:10240/v1 | mlx-omni-server — OpenAI-compatible local inference (embeddings, chat, TTS, image). Serves Qwen3-4B-Instruct, Qwen3-30B-A3B-Instruct, Qwen3-Embedding-4B. Qwen-only policy since 2026-08-02. Use for non-frontier workloads. |
 | `com.ollama.server` | 11434 | project | NOT-loaded | DOWN | http://127.0.0.1:11434 | Ollama local model runner (upstream default port). |
 
