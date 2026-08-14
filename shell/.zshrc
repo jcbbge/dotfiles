@@ -132,8 +132,9 @@ compdef _bookmark_cd_completion cd
 # Ollama
 export OLLAMA_URL=http://127.0.0.1:11434
 
-# Perplexity
-export PERPLEXITY_API_KEY="PPLX_KEY_MOVED_TO_ZSHRC_SECRETS"
+# Machine-local secrets (secrets.md law: no inline secrets in tracked config;
+# runtime load only). Perplexity key etc. live in ~/.zshrc.secrets, chmod 600.
+[ -f "$HOME/.zshrc.secrets" ] && source "$HOME/.zshrc.secrets"
 
 # Telemetry
 export RTK_TELEMETRY_DISABLED=1
