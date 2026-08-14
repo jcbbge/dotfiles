@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>_Metadata</key>
+    <dict>
+        <key>Purpose</key>
+        <string>Tower store rotation — daily off-hours pass that archives aged/oversized JSONL prefixes (board/ledger/odometer) and dir stores (flight/deliverables) out of the live files, Phase-1 only (additive copy + sha256-verified manifest row, never a truncation of the live file). Phase-2 truncation stays refused unless TOWER_ROTATE_PHASE2_OK=1 is set by hand for an operator-called maintenance window. See ~/agent-core/primitives/mcps/tower/DEPLOY-ROTATE.md.</string>
+        <key>Tier</key>
+        <string>system</string>
+        <key>Port</key>
+        <string>n/a</string>
+        <key>Runs</key>
+        <string>bun /Users/jrg/agent-core/primitives/mcps/tower/rotate.mjs --store all --apply (one-shot, daily at 03:30)</string>
+    </dict>
+    <key>Label</key>
+    <string>com.tower.rotate</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/jrg/.bun/bin/bun</string>
+        <string>/Users/jrg/agent-core/primitives/mcps/tower/rotate.mjs</string>
+        <string>--store</string>
+        <string>all</string>
+        <string>--apply</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>3</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>/Users/jrg/.tower/logs/rotate.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/jrg/.tower/logs/rotate.error.log</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/Users/jrg/.bun/bin</string>
+    </dict>
+    <key>WorkingDirectory</key>
+    <string>/Users/jrg/agent-core/primitives/mcps/tower</string>
+</dict>
+</plist>
