@@ -5,14 +5,14 @@
     <key>_Metadata</key>
     <dict>
         <key>Purpose</key>
-        <string>Circadian REM CATCH-UP — runs rem.ts --if-due at every login/restart (RunAtLoad). --if-due runs REM only if the most recent 09:00/21:00 slot was missed, and never double-runs a slot. Pairs with com.circadian.rem (the unconditional 09:00 &amp; 21:00 scheduled job) so a slot missed while the laptop was closed runs at the next opportunity.</string>
+        <string>Circadian REM CATCH-UP — runs rem-popmem.ts --if-due at every login/restart (RunAtLoad). --if-due runs REM only if the most recent 09:00/21:00 slot was missed, and never double-runs a slot. Pairs with com.circadian.rem (the unconditional 09:00 &amp; 21:00 scheduled job) so a slot missed while the laptop was closed runs at the next opportunity.</string>
     </dict>
     <key>Label</key>
     <string>com.circadian.rem-catchup</string>
     <key>ProgramArguments</key>
     <array>
         <string>/Users/jrg/.bun/bin/bun</string>
-        <string>/Users/jrg/circadian/src/rem.ts</string>
+        <string>/Users/jrg/circadian/src/rem-popmem.ts</string>
         <string>--if-due</string>
     </array>
     <key>RunAtLoad</key>
