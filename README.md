@@ -48,7 +48,7 @@ If you haven't touched a core config in 30 days, it moves to deprecated/. Keeps 
 =======
 # dotfiles
 
-Portable macOS setup for this workstation, including shell config, tooling, harness configs, and brain-stack operational notes.
+Portable macOS setup for this workstation, including shell config, tooling and brain-stack operational notes.
 
 ## Assumptions
 
@@ -72,7 +72,8 @@ chmod +x install.sh
 - Cargo binaries from `cargo/install.sh`
 - Shell dotfiles (`.zshrc`, `.zprofile`)
 - Git config (`.gitconfig`, `.gitignore_global`)
-- Harness configs for Claude Desktop, Claude Code, OpenCode, and pi
+
+Agent Core distributes shared capabilities through Executor. Both dotfiles installers leave harness settings and skill trees alone.
 
 ## Runtime targets (reference)
 
@@ -89,7 +90,6 @@ chmod +x install.sh
 2. Copy private dirs manually:
    - `~/.ssh`
    - `~/.aws`
-   - `~/.executor`
 3. Install manual binaries:
    - `rtk` into `~/.local/bin`
    - `opencode` custom installer into `~/.opencode/bin`
@@ -102,7 +102,7 @@ chmod +x install.sh
 - `git/` — git config and global ignores
 - `npm/` — npm global package setup
 - `cargo/` — cargo install scripts
-- `harnesses/` — AI harness config snapshots/templates
+- `harnesses/` — retired installer note
 - `launchagents/` — launchd setup docs for brain stack
 - `scripts/` — notes for `~/bin` scripts
 - `apps/` — GUI app install checklist

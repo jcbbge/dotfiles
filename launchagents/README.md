@@ -14,7 +14,6 @@ between machines.
 
 | Plist | Service | Port | Status | Reference |
 |-------|---------|------|--------|-----------|
-| `com.kotadb.server.plist` | KotaDB code intelligence (HTTP MCP) | 7001 | KeepAlive | — |
 | `com.localllm.server.plist` | mlx-omni-server (OpenAI-compatible LLM) | 10240 | KeepAlive | [LOCALLLM.md](./LOCALLLM.md) |
 | `com.ollama.server.plist` | Ollama | 11434 | on-demand | — |
 

@@ -4,7 +4,6 @@ This repo does not copy `~/bin` wholesale. Review and migrate intentionally.
 
 ## High-priority scripts observed
 
-- `agent-spawn-check.sh` (already copied into `harnesses/claude-code/hooks/`)
 - `bookmark`
 - `deploy-plist`
 - `process-harness`
