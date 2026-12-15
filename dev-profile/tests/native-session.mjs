@@ -41,6 +41,27 @@ try {
   const view = await viewer.view('', 0)
   assert.equal(view.value.revision, 1)
   assert.equal(view.value.total, 1)
+  const position = {
+    host: 'hive',
+    tier: 'D',
+    key,
+    agent: 'pi',
+    pin: true,
+    ready: false,
+    session: 'session:' + randomUUID(),
+    anchor: 'block:' + randomUUID(),
+  }
+  assert.equal((await viewer.locate(position, '')).ok, false)
+  assert.equal((await handle('plan', key).locate(position, '')).ok, false)
+  const rivals = await Promise.all(
+    [position, { ...position, host: 'M5', session: 'session:' + randomUUID() }].map((p) =>
+      handle('session').locate(p, ''),
+    ),
+  )
+  assert.equal(rivals.filter((r) => r.ok).length, 1)
+  const owner = rivals.find((r) => r.ok).value
+  assert.equal((await handle('session').locate({ ...owner, ready: true }, '')).ok, true)
+  assert.equal((await viewer.locations()).value[0].ready, true)
   const change = { op: 'check', key, expected: 1, args: ['01'], request: randomUUID() }
   assert.equal((await viewer.update(change)).ok, false)
   assert.equal((await handle('plan', 'other').update(change)).ok, false)
@@ -56,7 +77,9 @@ try {
   )
   assert.equal((await viewer.view('', 0)).value.ended, true)
   await viewer.dispose()
-  console.log('PASS native auth, transactions, scope, events, retry, stale edit and end')
+  console.log(
+    'PASS native auth, transactions, scope, concurrent ownership, events, retry, stale edit and end',
+  )
 } catch (e) {
   console.error(e)
   process.exitCode = 1

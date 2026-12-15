@@ -15,6 +15,7 @@ import {
   type Mutation,
   type Reply,
   type Receipt,
+  type Placement,
 } from './model.ts'
 
 export class PlanError extends Error {}
@@ -73,7 +74,20 @@ export function connect(id: string) {
         : api.planSession.get([id], { params: auth })
     return bounded(async () => result(await handle.update(payload)))
   }
-  return { id, read, change, watch: () => viewer().connect(), dispose: () => api.dispose() }
+  const locations = () => bounded(async () => result(await viewer().locations()))
+  const locate = (entry: Placement, expected = '') =>
+    bounded(async () =>
+      result(await api.planSession.get([id], { params: ticket(id, 'session') }).locate(entry, expected)),
+    )
+  return {
+    id,
+    read,
+    change,
+    locations,
+    locate,
+    watch: () => viewer().connect(),
+    dispose: () => api.dispose(),
+  }
 }
 export type Connection = ReturnType<typeof connect>
 export async function withSession<T>(id: string, run: (c: Connection) => Promise<T>) {

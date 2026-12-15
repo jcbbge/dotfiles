@@ -1,8 +1,8 @@
 import { actor, setup, UserError } from 'rivetkit'
 import { db } from 'rivetkit/db'
-import { apply, migrate, snapshot } from './store.ts'
+import { apply, migrate, snapshot, claim, placements } from './store.ts'
 import { allowed, type Ticket } from './auth.ts'
-import { pool, sessionEdit, type Mutation, type Reply } from './model.ts'
+import { pool, sessionEdit, type Mutation, type Reply, type Placement } from './model.ts'
 
 async function respond<T>(fn: () => Promise<T>): Promise<Reply<T>> {
   try {
@@ -20,6 +20,17 @@ const planSession = actor({
   actions: {
     view(c, key = '', offset = 0) {
       return respond(() => c.db.transaction((tx) => snapshot(tx, key, offset)))
+    },
+    locations(c) {
+      return respond(() => c.db.transaction((tx) => placements(tx)))
+    },
+    locate(c, entry: Placement, expected: string) {
+      return respond(async () => {
+        const grant = c.conn.params as Ticket
+        if (!allowed(grant, c.key[0]) || grant.role !== 'session')
+          throw Error('A session ticket is required.')
+        return c.db.transaction((tx) => claim(tx, entry, expected))
+      })
     },
     async update(c, cmd: Mutation) {
       return respond(async () => {
@@ -39,7 +50,7 @@ const planSession = actor({
 })
 export const registry = setup({
   use: { planSession },
-  node: { poolName: pool, version: 1 },
+  node: { poolName: pool, version: 2 },
   startServices: false,
 })
 if (import.meta.main) {

@@ -7,6 +7,8 @@ import {
   subject,
   transition,
   validate,
+  slot,
+  type Placement,
   type Meta,
   type Mutation,
   type Receipt,
@@ -50,10 +52,40 @@ export async function snapshot(db: Db, key = '', offset = 0): Promise<Snapshot> 
   const [count] = await db.execute<{ n: number }>('SELECT COUNT(*) AS n FROM plans')
   return { ...state, plan, offset, recent: rows.map((r) => JSON.parse(r.summary) as Summary), total: count.n }
 }
+// Reserve an agent before the terminal runs it. Only callers that verified the old
+// Rex block has gone may replace it, using its exact previous session ID.
+export async function placements(db: Db) {
+  await db.execute('CREATE TABLE IF NOT EXISTS placements (slot TEXT PRIMARY KEY, payload TEXT NOT NULL)')
+  const rows = await db.execute<{ payload: string }>('SELECT payload FROM placements')
+  return rows.map((row) => JSON.parse(row.payload) as Placement)
+}
+export async function claim(db: Db, entry: Placement, expected: string) {
+  const key = slot(entry)
+  const state = await metadata(db)
+  const plan = await readPlan(db, entry.key)
+  if (!state.revision || !plan || (state.ended && (!plan.handoff || entry.tier !== 'D')))
+    throw Error('Session or plan unavailable.')
+  const current = (await placements(db)).find((p) => slot(p) === key)
+  if (current?.session === entry.session) {
+    if (
+      current.anchor !== entry.anchor ||
+      current.key !== entry.key ||
+      current.agent !== entry.agent ||
+      current.host !== entry.host ||
+      current.tier !== entry.tier ||
+      current.pin !== entry.pin
+    )
+      throw Error('Location changed.')
+    if (current.ready || !entry.ready) return current
+  } else if (entry.ready || (current?.session ?? '') !== expected)
+    throw Error('An agent already owns this work. Reopen its session.')
+  await db.execute('INSERT OR REPLACE INTO placements(slot,payload) VALUES(?,?)', key, JSON.stringify(entry))
+  return entry
+}
 export async function apply(db: Db, command: Mutation): Promise<Receipt> {
   validate(command)
   const digest = createHash('sha256')
-    .update(JSON.stringify(command, Object.keys(command).sort()))
+    .update(JSON.stringify(command, [...Object.keys(command), ...Object.keys(command.origin ?? {})].sort()))
     .digest('hex')
   const [existing] = await db.execute<{ digest: string; response: string }>(
     'SELECT digest,response FROM receipts WHERE request=?',

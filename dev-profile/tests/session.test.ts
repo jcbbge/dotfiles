@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import type { RawAccess } from 'rivetkit/db'
 import { randomUUID } from 'node:crypto'
-import { apply, migrate, snapshot } from '../shared/store.ts'
-import { sessionId, subject, type Mutation } from '../shared/model.ts'
+import { apply, migrate, snapshot, claim, placements } from '../shared/store.ts'
+import { sessionId, subject, type Mutation, type Placement } from '../shared/model.ts'
 import { allowed, ticket } from '../shared/auth.ts'
 
 let db: Database
@@ -94,6 +94,42 @@ test('a long day is paginated, and discarded scratch text does not remain in rec
     n: 0,
   })
   expect(db.query('SELECT COUNT(*) as n FROM plans').get()).toEqual({ n: 1 })
+})
+test('an agent has one live location per host and a handoff has only one owner across hosts', async () => {
+  const entry: Placement = {
+    host: 'M5',
+    tier: 'F',
+    agent: 'codex',
+    session: 'session:' + randomUUID(),
+    anchor: 'block:' + randomUUID(),
+    key: 'test',
+    pin: false,
+    ready: false,
+  }
+  await claim(sql, entry, '')
+  const second = { ...entry, session: 'session:' + randomUUID(), anchor: 'block:' + randomUUID() }
+  await expect(claim(sql, second, '')).rejects.toThrow('already owns')
+  await claim(sql, { ...second, host: 'hive' }, '')
+  await claim(sql, { ...entry, ready: true }, '')
+  expect((await claim(sql, entry, '')).ready).toBe(true)
+  await claim(sql, second, entry.session)
+  await expect(claim(sql, { ...entry, ready: true }, '')).rejects.toThrow()
+  const deep: Placement = { ...entry, tier: 'D', pin: true }
+  await claim(sql, deep, '')
+  await expect(claim(sql, { ...second, tier: 'D', pin: true, host: 'hive' }, '')).rejects.toThrow()
+  expect((await placements(sql)).length).toBe(3)
+  await run('end', 1)
+  await expect(claim(sql, second, entry.session)).rejects.toThrow('unavailable')
+})
+test('origin is validated and changes to a nested revision cannot replay a request', async () => {
+  const change = cmd('new', 1, ['Sample'], 'sample', {
+    origin: { host: 'M5', dirty: true, revision: '1'.repeat(40) },
+  })
+  await apply(sql, change)
+  await expect(apply(sql, { ...change, origin: { ...change.origin!, dirty: false } })).rejects.toThrow(
+    'different change',
+  )
+  await expect(run('new', 2, ['Bad'], 'bad', { project: '..' })).rejects.toThrow()
 })
 test('a read ticket cannot be promoted, replayed against another session or used after expiry', () => {
   const secret = randomUUID(),

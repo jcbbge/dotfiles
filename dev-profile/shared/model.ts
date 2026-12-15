@@ -20,7 +20,45 @@ export function checkName(name: string) {
     throw Error('Use a short plan key with letters or digits.')
   return name
 }
-export type Meta = { revision: number; active: string; ended: boolean; title: string; project?: string }
+export type Origin = { host: 'M5' | 'hive'; revision: string; dirty: boolean }
+export type Meta = {
+  revision: number
+  active: string
+  ended: boolean
+  title: string
+  project?: string
+  origin?: Origin
+}
+export type Placement = {
+  host: 'M5' | 'hive'
+  tier: 'F' | 'D'
+  agent: 'claude' | 'pi' | 'codex'
+  session: string
+  anchor: string
+  key: string
+  pin: boolean
+  ready: boolean
+  role?: string
+}
+export function slot(p: Placement) {
+  if (
+    !p ||
+    !['M5', 'hive'].includes(p.host) ||
+    !['F', 'D'].includes(p.tier) ||
+    !['claude', 'pi', 'codex'].includes(p.agent) ||
+    typeof p.session !== 'string' ||
+    typeof p.anchor !== 'string' ||
+    !/^session:[\da-f-]{36}$/i.test(p.session) ||
+    !/^block:[\da-f-]{36}$/i.test(p.anchor) ||
+    typeof p.pin !== 'boolean' ||
+    typeof p.ready !== 'boolean' ||
+    (p.tier === 'D' && !p.pin) ||
+    (p.role !== undefined && (typeof p.role !== 'string' || !/^(orch|cord-[a-z0-9_-]{1,70})$/.test(p.role)))
+  )
+    throw Error('Invalid terminal location.')
+  const key = checkName(p.key)
+  return p.role ? 'role:' + p.role : p.tier === 'D' ? 'D:' + key : 'F:' + p.host + ':' + (p.pin ? key : '')
+}
 export type Summary = {
   name: string
   title: string
@@ -39,6 +77,7 @@ export type Mutation = {
   args: string[]
   source?: string
   project?: string
+  origin?: Origin
   replace?: boolean
 }
 export type Receipt = { revision: number; name: string; planRevision: number }
@@ -71,7 +110,12 @@ export function validate(command: Mutation) {
     typeof command.key !== 'string' ||
     (command.source !== undefined &&
       (typeof command.source !== 'string' || command.source.length > 180000)) ||
-    (command.project !== undefined && !/^[\w.-]{1,96}$/.test(command.project)) ||
+    (command.project !== undefined && !/^[A-Za-z0-9][\w.-]{0,95}$/.test(command.project)) ||
+    (command.origin !== undefined &&
+      (!command.origin ||
+        !['M5', 'hive'].includes(command.origin.host) ||
+        !/^[a-f0-9]{40,64}$/.test(command.origin.revision) ||
+        typeof command.origin.dirty !== 'boolean')) ||
     (command.replace !== undefined && typeof command.replace !== 'boolean')
   )
     throw Error('Invalid plan change.')
@@ -106,6 +150,7 @@ export function transition(before: Meta, prior: Plan | undefined, cmd: Mutation)
     if (op === 'start') {
       meta.title = title
       meta.project = cmd.project
+      meta.origin = cmd.origin
     }
     if (op === 'quick') {
       if (args.length < 2) throw Error('Include at least one step after the title.')
