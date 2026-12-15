@@ -2,13 +2,15 @@
 
 Start with the [dev profile](dev-profile/README.md). It maps the Mac and VPS, daily tools and where each setting lives.
 
-| Type in Rex on the Mac | Opens |
+| Type in Rex | Opens |
 | --- | --- |
 | `L` | Light on M5 with a stock agent and shell. Tools can run without approval. |
-| `F` | Focused on M5 with the live phased build plan. |
-| `D` | Deep on the Hive VPS with a persistent session and its own plan. |
+| `F` | Focused on the Hive VPS with a shared plan. |
+| `D` | Deep on Hive, pinned to one plan. |
+| `F --local` or `D --local` | Run on M5 with the same plan. |
+| `F --offline` | Work on M5 with a local file plan. |
 
-Codex is the default. Add `claude` or `pi` to choose another agent. Try `F pi "Catalog" --dry-run` to check a launch. The [agent orientation](dev-profile/HERE.md) and [optional plan skill](dev-profile/skills/build-plan/SKILL.md) live alongside the launcher. Use `dev-profile here` for your current location and next step.
+Use **Continue a session** in Rex to return on either computer. Codex is the default. Add `claude` or `pi` to choose another agent. Try `F pi "Catalog" --dry-run` to check a launch. The [agent orientation](dev-profile/HERE.md) and [optional plan skill](dev-profile/skills/build-plan/SKILL.md) live alongside the launcher. Use `dev-profile here` for your current location and next step.
 
 ## Set up the everyday profile
 

@@ -1,62 +1,63 @@
 # Josh’s dev profile
 
-Use Rex every day. Launch from the M5 command palette by letter, or type a capital letter in a Mac shell. Each creates a new session, starts Codex and leaves the agent focused.
+Open Rex on the Mac. Type a capital letter in a shell or find it in the Work palette on either machine. **F** is the everyday starting point. **Continue a session** brings an existing plan to either computer without looking up an ID.
 
-| Key | Where | What opens | Best for |
-| --- | --- | --- | --- |
-| **L** Light | M5 | Stock agent above a small shell | A quick fix, utility or one-off |
-| **F** Focused | M5 | Usual agent with a 20% plan pane | Working together on a project |
-| **D** Deep | Hive VPS | Persistent remote agent with its own plan | Handing off an outcome and returning later |
+| Command | Agent runs on | What opens |
+| --- | --- | --- |
+| `L` | M5 | Stock agent and small shell with direct execution |
+| `F` | Hive VPS | Focused agent and a shared plan in the right fifth |
+| `D` | Hive VPS | Persistent Deep agent pinned to one plan |
+| `F --local` or `D --local` | M5 | Local execution with the same Hive plan |
+| `F --offline` | M5 | Local execution and a separate file plan without Hive |
 
-### Start
+Codex is the default. Choose Claude Code or Pi by name. `--dry-run` previews a route. `--background` leaves your selection alone. A title labels a session. Only `D --task` submits a new brief in these three shortcuts. Keep secrets out of command arguments. Handoff work waits for any required login or approval.
 
 ```sh
-L
-L claude "Quick fix"
-L pi
-F "Catalog work"
-F claude "Browse the data" --cwd ~/infinity/arc
-F --plan rosie-culinary
-D
-D pi "Review" --cwd /home/jrg
-D "Review" --task "Check the selected project and report the three biggest gaps." --dry-run
+L claude "Small edit"
+F pi "Menu review" --cwd ~/infinity/arc
+F --local "Run a Mac check"
+D "Review" --task "Verify the selected work and report any issues." --dry-run
 ```
 
-Add `--dry-run` to preview the route or `--background` to keep your current selection. A title labels the session. Only `D --task "…"` submits text as an initial request. Keep secrets out of command arguments. Select the correct VPS checkout with an absolute `--cwd`. Without it Deep starts in the VPS home. Login, trust, permissions and service availability still apply. Reopen a running handoff on the Hive server in Rex. A new D starts a new agent. `--plan KEY` reuses a checklist on the destination host, never a conversation.
+## Move between computers
 
-Rex’s internal action names are lowercase. The same commands work as `rex do l`, `rex do f agent=pi name=Catalog`, `rex do d`. Use `preview=true` to check the route. In a background process supply both `-s SESSION_ID` and `-b BLOCK_ID`. An ordinary tab stays ordinary. Add a plan with the **Open or reuse a build plan** action or `buildplan open "My plan"`.
+1. Start **F**. The pane shows Scope, Build, Verify and Finish until the agent writes the steps for your first request.
+2. Choose **Continue a session** in Rex. Choose Focused on Hive, Focused on M5, Deep on Hive or Just the plan. The last option attaches a viewer without an agent. An active terminal on the chosen host is reused. A Deep assignment keeps its current owner even if the other computer requests it.
+3. From an attached session, **D** takes the current plan. A standalone D starts fresh. Use `--fresh` to ignore an inherited session. For explicit selection, run `buildplan sessions` and use `F --session ID`, `F --local --session ID` or `D --session ID --plan KEY`. To leave a task on Hive before the Mac sleeps, confirm the Hive agent received the task. A plan marker alone cannot run work.
+4. Finish a plan and it collapses to one line. For another topic use `buildplan new "Title"` or `buildplan quick "Title" "First step" "Second step"`. Activate a prior plan with `buildplan use KEY`. Each pane can browse independently.
+5. `q` closes a viewer. `buildplan end` deliberately clears the session and discards temporary plans except ongoing handoffs. Saved work stays readable with `buildplan --session ID list --all` and `buildplan --session ID -p KEY show`. Ended sessions cannot accept new work. Closing a tab or losing a connection leaves the session intact.
 
-**Light can run commands without approval.** Only use it on trusted files in an isolated environment. Codex bypasses its sandbox and approvals. Claude Code skips tool permissions. Pi uses its stock direct tools. Light skips personal instructions, hooks, custom skills and MCP by default. `L codex --executor` opts in to the configured Executor connection. It reuses the existing helper and tool policies. First-use trust and sign-in screens still belong to the CLI. No other launch inherits the Light flags.
+**What travels** is the plan, the project reference and the location of live Rex terminals. Crossing computers opens a separate CLI unless a terminal is already running there. Conversation history, uncommitted files, credentials and local model processes stay where they are. Arc maps between `~/infinity/arc` on M5 and `~/arc` on Hive. An agent gets the starting commit and a warning about changed files when available. Verify the project base before editing. Use `--cwd` with an absolute directory when needed.
 
-### Live plan
+A disconnected pane keeps its last confirmed view read-only and refreshes on reconnect. Hive failures never silently start a local agent. For independent offline work, use `F --offline`. Later, `F --plan KEY` explicitly imports a copy of a local outline into a new shared session. With `--session ID`, `--plan KEY` chooses an existing shared plan. There is no background file synchronization.
 
-Focused and Deep start with Scope, Build, Verify and Finish. The agent receives the [short orientation](HERE.md) asking it to turn the first brief into concrete steps, then update them as it verifies work. This relies on the agent following the instructions. Use [the optional skill](skills/build-plan/SKILL.md) for another harness. `dev-profile snippet` prints the reusable text. Replace `{{mode}}` and `{{plan}}` when using it manually.
+## Use the plan
 
-- Press **↑↓** to move, **Enter** for detail, **n** for the next step, **Space** to check or reopen, **?** for help, **q** to close just the plan pane.
-- Run `dev-profile here` for the host, folder and next step. Use `buildplan list` to find a key. Use `buildplan -p KEY here` from a different pane on the same host.
-- `buildplan -p KEY check 01 02` follows the continuous numbers in the pane. `uncheck 02` reopens a step. Older phase.step commands such as `done 2.1` still work.
-- `buildplan link NAME FILE.md` follows a phased Markdown checklist. Edit the source file. `buildplan open rosie-culinary` shows the original seven-phase Rosie plan on the M5. The older `arc-rosie` checklist is separate.
-- In a terminal outside a session, target the exact pane with `buildplan --block BLOCK_ID open KEY`. Ghostty can still open the same viewer manually with `buildplan open KEY`.
+- **↑↓** move, **Enter** opens details, **n** jumps to the next step, **Space** checks or reopens it. **b** browses plans, **← →** page through them, **Esc** returns, **?** shows editing help.
+- `dev-profile here` prints your mode, host, folder and next step. `dev-profile snippet` prints the [agent orientation](HERE.md). It is also available as an [optional skill](skills/build-plan/SKILL.md).
+- `buildplan here`, `list` and `show` read progress. `buildplan check 01 02` uses continuous step numbers. Use `uncheck 02` to reopen. Pipe phased Markdown to `buildplan write`. For a deliberate replacement, read the latest plan revision and supply `--revision N`. Retry the same edit with the same `--request KEY` and revision.
+- `buildplan import NAME FILE.md` adds a read-only snapshot with a source reference. `buildplan --local link NAME FILE.md` follows a file on this machine. A personal checkmark never substitutes for repository verification or a delivery receipt.
+- `buildplan open` attaches the pane to an ordinary terminal. Keep old file plans with `buildplan --local open KEY`. From a background process specify the exact Rex block with `buildplan --session ID --block BLOCK_ID open`. Ghostty can still show a plan manually.
+- Rex uses lowercase action names. Try `rex do f preview=true` in a terminal. Other actions include `l`, `d`, `f_local`, `d_local`, `work_resume` and `buildplan`. Pass both `-s SESSION_ID` and `-b BLOCK_ID` outside the foreground terminal.
 
-### Where things live
+## Where things live
 
-| Job | Start here |
+| Job | Starting point |
 | --- | --- |
-| Everyday work | Rex app and `~/.config/rex/init.lua`. This profile owns the four Work actions in `buildplan.lua`. |
-| Terminal fallback | Ghostty and `~/.config/ghostty/config`. No automatic launches. |
-| Shell | M5 zsh, `~/.zshrc`, `~/bin` and `~/.local/bin`. |
-| Agents | Codex, Claude Code and Pi. The shortcuts use upstream Pi so it can receive the plan brief. Ordinary `pi` keeps its own isolation wrapper. |
-| Shared tools | Executor connects agents to tools and Agent Core. See `~/agent-core/executor/Field-Guide.html`, `~/agent-core/primitives/` and `~/source/executor` on the Mac. |
-| Rex development | `~/rexconfig` for host integrations. `~/source/rex/MAP.md`, `docs/` and `rex-sdk/` for the API and fork. No custom SDK build required. |
-| Handoffs | Deep runs on Hive. Use the existing Rivet client for explicitly assigned work units. Starting D does not create a unit, merge or deploy anything by itself. |
-| Workstation tools | Homebrew, Git and gh, Bun and Node, rg, jq and fzf. Available editors include Zed, VS Code and Cursor. OrbStack supplies local containers. |
+| Coordination | `orch cc arc`, `orch pi arc` and `orch codex arc` use Hive. Add `--local` for M5 or `--print` for a preview. The Mac ORCH and CORD actions share the launcher. CORD opens a selected workload after checking ownership. Work units keep their own acceptance and release process. |
+| Tools | Executor connects to tools and Agent Core. The Mac map starts at `~/agent-core/executor/Field-Guide.html`, `~/agent-core/primitives` and `~/source/executor`. |
+| Terminals | Rex uses `~/.config/rex/init.lua`. Host integrations live in `~/rexconfig`. The fork and SDK are under `~/source/rex`. Ghostty uses `~/.config/ghostty/config`. |
+| M5 | zsh, `~/bin`, `~/.local/bin`, Homebrew, Git, gh, Bun, Node, rg, jq, fzf, Zed, VS Code, Cursor and OrbStack. Local models keep their existing setup. |
+| Hive | The separate `dev-profile-sessions` user service runs the `planSession` Rivet actor pool. A working session owns its plan rows, revisions, request receipts and terminal assignments. The app and build workers keep their original services. |
 
-### Install and maintain
+**Light can run commands without approval.** Use trusted files. Codex bypasses sandbox and approvals, Claude Code skips tool permissions and Pi uses stock direct tools. Light suppresses personal instructions, skills, hooks and MCP by default. `L codex --executor` opts into the existing Executor helper and policies. Agent sign-in stays on each host. Focused and Deep use normal host permissions and an orientation. The CLI gives the plan to the agent, which is responsible for updating it.
 
-The source is `~/dotfiles/dev-profile` on the M5. `~/dev-profile` is a shortcut. Run `./install --preview` first. The Mac installer needs Python 3, Bun at `~/.bun/bin/bun`, Rex on PATH and the selected CLIs. Check `hostguard` before installation and reload, respect NO-GO, then run `./install` and `rex config reload`. It checks Rex configuration before changing files. Backups live in `~/.local/state/dev-profile/backups`, outside Git. Repeat installs leave matching links alone.
+## Install and maintain
 
-Plans live under `~/.local/share/buildplan` on each host. On the Mac the plans and sessions directories link to the existing Claude store. Credentials remain local. The Light state directory at `~/.local/state/dev-profile/light` shares local sign-in files by reference. The Mac and VPS do not copy plans or keys between hosts.
+Source lives at `~/dotfiles/dev-profile` on the M5, also available as `~/dev-profile`. Run `npm ci --ignore-scripts --no-fund --no-audit`, then `./install --preview`. Run `hostguard` before installation, reload or deployment. Respect NO-GO. The Mac install uses `./install`, then `rex --autostart=false config reload`. Previous files live in `~/.local/state/dev-profile/backups`. The installer preserves customized launchers.
 
-Run `./sync-hive --preview` to review the 15 runtime files. From the M5, `./sync-hive` checks hostguard, transfers that list via Rex, compares SHA-256 digests and removes its transfer session. It needs jq on the Mac and the configured `hive` host.
+The two machines need Rex, Bun, Node, npm, jq and the chosen agent CLIs. M5 also uses Python 3 and the configured Rex host `hive`. Hive reaches the Mac via `ssh://m5` while the Mac is reachable. The service uses the existing private Rivet endpoints in `~/.config/rivet/m5.env` and `~/.config/rivet/node.env`. The shared session signing key is private to these installations. Keep credentials and keys outside Git.
 
-Hive runs a small copy under `~/.local/share/dev-profile`. Its own `bin` is put on PATH for Deep. Only the runtime, orientation, skill and map belong there. Keep changes in the Mac dotfiles repository. The runtime needs Bun, Rex, Node, flock and the selected agents on the VPS. No daemon or scheduled job is needed.
+From M5 use `./sync-hive --preview` for the file list. `./sync-hive --server` provisions the dedicated actor runtime and restarts only its service. `./sync-hive --pilot` stages a separate client and checks Rex configuration. `./sync-hive` activates the verified runtime and palette. The transfer checks hostguard, uses Rex, compares the bundle digest and removes its transfer session. Work on the Mac source. Hive’s runtime is under `~/.local/share/dev-profile` with the server in `dev-profile-server`.
+
+The local store under `~/.local/share/buildplan` contains file plans, terminal bindings and confirmed views. Existing Claude plan directories remain linked on M5. The Light sign-in area is `~/.local/state/dev-profile/light`. Never copy a whole agent home to move a plan.
