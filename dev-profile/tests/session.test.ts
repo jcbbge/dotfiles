@@ -9,7 +9,7 @@ import { allowed, ticket } from '../shared/auth.ts'
 let db: Database
 const sql: Pick<RawAccess, 'execute'> = {
   execute: async <R extends Record<string, unknown>>(q: string, ...params: unknown[]) =>
-    db.query(q).all(...(Array.isArray(params[0]) ? params[0] : [])) as R[],
+    db.query(q).all(...(params as (string | number)[])) as R[],
 }
 const cmd = (
   op: string,
@@ -102,7 +102,7 @@ test('a read ticket cannot be promoted, replayed against another session or used
   expect(allowed(signed, id, secret)).toBe(true)
   expect(allowed({ ...signed, role: 'session' }, id, secret)).toBe(false)
   expect(allowed(signed, sessionId(), secret)).toBe(false)
-  expect(allowed({ ...signed, expires: 0 }, id, secret)).toBe(false)
+  expect(allowed({ ...signed, expires: '0' }, id, secret)).toBe(false)
   expect(allowed(signed, id, randomUUID())).toBe(false)
   expect(allowed({ ...signed, plan: 'other' }, id, secret)).toBe(false)
 })

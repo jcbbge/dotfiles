@@ -28,7 +28,7 @@ export async function migrate(db: Db) {
   )
 }
 async function read<T>(db: Db, sql: string, bind: unknown[] = []) {
-  const [row] = await db.execute<{ data: string }>(sql, bind)
+  const [row] = await db.execute<{ data: string }>(sql, ...bind)
   return row ? (JSON.parse(row.data) as T) : undefined
 }
 const metadata = async (db: Db) =>
@@ -45,17 +45,19 @@ export async function snapshot(db: Db, key = '', offset = 0): Promise<Snapshot> 
   if (state.ended && !key) return { ...state, offset: 0, recent: [], total: 0 }
   const rows = await db.execute<{ summary: string }>(
     'SELECT summary FROM plans ORDER BY touched DESC LIMIT 20 OFFSET ?',
-    [offset],
+    offset,
   )
   const [count] = await db.execute<{ n: number }>('SELECT COUNT(*) AS n FROM plans')
   return { ...state, plan, offset, recent: rows.map((r) => JSON.parse(r.summary) as Summary), total: count.n }
 }
 export async function apply(db: Db, command: Mutation): Promise<Receipt> {
   validate(command)
-  const digest = createHash('sha256').update(JSON.stringify(command)).digest('hex')
+  const digest = createHash('sha256')
+    .update(JSON.stringify(command, Object.keys(command).sort()))
+    .digest('hex')
   const [existing] = await db.execute<{ digest: string; response: string }>(
     'SELECT digest,response FROM receipts WHERE request=?',
-    [command.request],
+    command.request,
   )
   if (existing) {
     if (existing.digest !== digest) throw Error('That request ID already belongs to a different change.')
@@ -68,24 +70,23 @@ export async function apply(db: Db, command: Mutation): Promise<Receipt> {
     const summary = subject(plan)
     await db.execute(
       'INSERT OR REPLACE INTO plans(key,touched,summary,payload,temporary,handed) VALUES(?,?,?,?,?,?)',
-      [
-        plan.name,
-        meta.revision,
-        JSON.stringify(summary),
-        JSON.stringify(plan),
-        Number(summary.temporary),
-        Number(summary.handoff),
-      ],
+      plan.name,
+      meta.revision,
+      JSON.stringify(summary),
+      JSON.stringify(plan),
+      Number(summary.temporary),
+      Number(summary.handoff),
     )
   } else if (meta.ended) {
     await db.execute('DELETE FROM plans WHERE temporary=1 AND handed=0')
   }
-  await db.execute('INSERT OR REPLACE INTO session_state(id,data) VALUES(1,?)', [JSON.stringify(meta)])
+  await db.execute('INSERT OR REPLACE INTO session_state(id,data) VALUES(1,?)', JSON.stringify(meta))
   const result = { revision: meta.revision, name: command.key, planRevision: plan?.revision ?? 0 }
-  await db.execute('INSERT INTO receipts(request,digest,response) VALUES(?,?,?)', [
+  await db.execute(
+    'INSERT INTO receipts(request,digest,response) VALUES(?,?,?)',
     command.request,
     digest,
     JSON.stringify(result),
-  ])
+  )
   return result
 }

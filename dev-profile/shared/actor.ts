@@ -37,7 +37,11 @@ const planSession = actor({
     },
   },
 })
-export const registry = setup({ use: { planSession }, node: { poolName: pool }, startServices: false })
+export const registry = setup({
+  use: { planSession },
+  node: { poolName: pool, version: 1 },
+  startServices: false,
+})
 if (import.meta.main) {
   if (!process.env.RIVET_ENDPOINT || !process.env.RIVET_TOKEN || !process.env.RIVET_NAMESPACE)
     throw Error('Rivet is not configured.')

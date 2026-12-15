@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+home=$(mktemp -d "${TMPDIR:-/tmp}/test-session.XXXXXXXX")
+trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$home"' EXIT
+mkdir -p "$home/.config/dev-profile"
+echo isolated > "$home/.session-test"
+openssl rand -hex 32 > "$home/.config/dev-profile/sessions.key"
+port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+env -i PATH="$PATH" HOME="$home" TMPDIR="$home" RIVET_LOG_LEVEL=error TEST_PORT="$port" node tests/native-session.mjs

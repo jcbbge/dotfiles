@@ -57,11 +57,12 @@ export async function bounded<T>(fn: () => Promise<T>, timeout = 8000) {
   }
 }
 export function connect(id: string) {
-  const grant = ticket(id, 'read')
+  if (!validId(id)) throw new PlanError('Use the full session ID.')
   const api = client()
-  const viewer = api.planSession.get([id], { params: grant, getParams: async () => ticket(id, 'read') })
+  const viewer = () =>
+    api.planSession.get([id], { params: ticket(id, 'read'), getParams: async () => ticket(id, 'read') })
   const read = async (name = '', offset = 0): Promise<Snapshot> =>
-    bounded(async () => result(await viewer.view(name, offset)))
+    bounded(async () => result(await viewer().view(name, offset)))
   const change = async (cmd: Omit<Mutation, 'request'> & { request?: string }): Promise<Receipt> => {
     const request = cmd.request || randomUUID()
     const payload = { ...cmd, request }
@@ -72,7 +73,7 @@ export function connect(id: string) {
         : api.planSession.get([id], { params: auth })
     return bounded(async () => result(await handle.update(payload)))
   }
-  return { id, read, change, watch: () => viewer.connect(), dispose: () => api.dispose() }
+  return { id, read, change, watch: () => viewer().connect(), dispose: () => api.dispose() }
 }
 export type Connection = ReturnType<typeof connect>
 export async function withSession<T>(id: string, run: (c: Connection) => Promise<T>) {

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { checkName, validId } from './model.ts'
 
 export type Scope = 'read' | 'session' | 'plan'
-export type Ticket = { id: string; role: Scope; plan: string; expires: number; mac: string }
+export type Ticket = { id: string; role: Scope; plan: string; expires: string; mac: string }
 function key() {
   const secret = readFileSync(join(homedir(), '.config', 'dev-profile', 'sessions.key'), 'utf8').trim()
   if (!/^[a-f0-9]{64}$/.test(secret)) throw Error('Invalid session signing key.')
@@ -19,7 +19,7 @@ function sign(t: Omit<Ticket, 'mac'>, secret: string) {
 export function ticket(id: string, role: Scope, plan = '', secret = key()): Ticket {
   if (!validId(id)) throw Error('Use the full session ID.')
   if (role === 'plan') checkName(plan)
-  const data = { id, role, plan, expires: Date.now() + 90_000 }
+  const data = { id, role, plan, expires: String(Date.now() + 90_000) }
   return { ...data, mac: sign(data, secret) }
 }
 export function allowed(t: Ticket, id: string, secret = key()) {
@@ -28,8 +28,9 @@ export function allowed(t: Ticket, id: string, secret = key()) {
     typeof id === 'string' &&
     validId(id) &&
     t.id === id &&
-    Number.isSafeInteger(t.expires) &&
-    t.expires > Date.now() &&
+    typeof t.expires === 'string' &&
+    /^\d{13}$/.test(t.expires) &&
+    Number(t.expires) > Date.now() &&
     ['read', 'plan', 'session'].includes(t.role) &&
     typeof t.mac === 'string' &&
     /^[a-f0-9]{64}$/.test(t.mac) &&
