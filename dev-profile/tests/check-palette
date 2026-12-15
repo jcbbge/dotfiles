@@ -1,0 +1,24 @@
+#!/bin/bash
+# Use a specific disposable Rex terminal. Every invocation below is a preview.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+session=${1:?Pass a Rex session ID}
+anchor=${2:?Pass a Rex block ID}
+[[ $session = session:* && $anchor = block:* ]]
+check_action() {
+  local action=$1 host=$2 mode=$3 result
+  shift 3
+  result=$(rex --autostart=false -s "$session" "do" -b "$anchor" "$PWD/integrations/buildplan.lua" --action "$action" --json preview=true cwd=/Users/jrg/infinity/arc "$@")
+  jq -e --arg host "$host" --arg mode "$mode" '
+    .mode==$mode and .host==$host and
+    .directory==(if $host=="hive" then "/home/jrg/arc" else "/Users/jrg/infinity/arc" end)
+    and .session_id==null' <<<"$result" >/dev/null
+  echo "PASS $action $mode $host"
+}
+check_action l M5 Light
+check_action f hive Focused
+check_action d hive Deep
+check_action f_local M5 Focused
+check_action d_local M5 Deep
+check_action f M5 Focused m5=true
+check_action f M5 Focused offline=true

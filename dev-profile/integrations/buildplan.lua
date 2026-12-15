@@ -36,7 +36,8 @@ rex.action {
   run = open,
 }
 
-local function launch(letter,ctx,args)
+local function launch(letter,ctx,args,forceM5)
+  local onMac = forceM5 or args.m5
   local cmd = {bin .. letter}
   local function add(flag, value)
     if value and value ~= '' then
@@ -46,7 +47,7 @@ local function launch(letter,ctx,args)
   end
   local dir = args.cwd
   if not dir and not args.session and (letter == 'L' or letter == 'F') then
-    dir = destination(ctx) or (not args.m5 and not args.vps and home or nil)
+    dir = destination(ctx) or (not onMac and not args.vps and home or nil)
   end
   add('--cwd',dir)
   add('--client',ctx.client_id)
@@ -55,7 +56,7 @@ local function launch(letter,ctx,args)
   add('--task',args.task)
   add('--session',args.session)
   if ctx.block_id and letter ~= 'L' then add('--from',ctx.block_id) end
-  if args.m5 then table.insert(cmd,'--local') end
+  if onMac then table.insert(cmd,'--local') end
   if args.vps then table.insert(cmd,'--vps') end
   if args.offline then table.insert(cmd,'--offline') end
   if args.fresh then table.insert(cmd,'--fresh') end
@@ -66,7 +67,7 @@ local function launch(letter,ctx,args)
   return run(cmd)
 end
 
-local function launcher(key,letter,title,description,m5)
+local function launcher(key,letter,title,description)
   rex.action {
     name = key, title = letter .. ' · ' .. title, category = 'Work',
     description = description, keywords = 'session agent codex claude pi ' .. title,
@@ -74,8 +75,7 @@ local function launcher(key,letter,title,description,m5)
       m5='boolean?',vps='boolean?',fresh='boolean?',offline='boolean?',background='boolean?',
       preview='boolean?',executor='boolean?',task='string?'},
     run = function(ctx, args)
-      if m5 then args.m5 = true end
-      return launch(letter,ctx,args)
+      return launch(letter,ctx,args,key == 'f_local' or key == 'd_local')
     end,
   }
 end
