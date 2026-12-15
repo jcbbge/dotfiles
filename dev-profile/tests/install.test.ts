@@ -9,6 +9,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 
@@ -35,7 +36,7 @@ beforeEach(() => {
     'fake/rex',
     `#!/bin/sh
 if test "$FAIL_LIVE" = 1 && test "$#" = 4; then exit 1;fi
-printf '%s\\n' '{"diagnostics":[],"actions":[{"name":"l"},{"name":"f"},{"name":"d"},{"name":"buildplan"}]}'
+printf '%s\\n' '{"diagnostics":[],"actions":[{"name":"l"},{"name":"f"},{"name":"d"},{"name":"buildplan"},{"name":"work_resume"},{"name":"d_local"},{"name":"f_local"}]}'
 `,
   )
 })
@@ -47,6 +48,7 @@ test('installation in an empty home is previewable and repeatable', () => {
   expect(preview.stdout).toContain('/bin/L')
   expect(existsSync(at('bin/L'))).toBe(false)
   expect(install().code).toBe(0)
+  expect(realpathSync(at('.local/bin/orch'))).toBe(realpathSync(join(source, 'bin/orch')))
   for (const key of ['L', 'F', 'D'])
     expect(realpathSync(at('bin/' + key))).toBe(realpathSync(join(source, 'bin/session')))
   expect(install().stdout).toContain('Already installed')
@@ -73,6 +75,14 @@ test('upgrade preserves the old data and saves recoverable backups', () => {
   expect(readdirSync(backups)).toHaveLength(1)
 })
 
+test('the installer preserves custom orchestrators', () => {
+  file('.config/orch/orch', 'custom')
+  mkdirSync(at('.local/bin'), { recursive: true })
+  symlinkSync(at('.config/orch/orch'), at('.local/bin/orch'))
+  expect(install().code).toBe(1)
+  expect(readFileSync(at('.config/orch/orch'), 'utf8')).toBe('custom')
+  expect(existsSync(at('bin/F'))).toBe(false)
+})
 test('a preexisting shortcut stops installation before any file is replaced', () => {
   file('bin/F', 'existing tool')
   expect(install().code).toBe(1)

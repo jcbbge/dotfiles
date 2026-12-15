@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install just the Mac profile. Leave agents, other Rex settings and running sessions alone."""
 from datetime import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,12 @@ load = 'dofile(os.getenv("HOME") .. "/.config/rex/buildplan.lua")'
 links = {home / 'dev-profile': source, lua: source / 'integrations/buildplan.lua'}
 for name in ['buildplan', 'dev-profile', 'L', 'F', 'D']:
     links[home / 'bin' / name] = source / 'bin' / ('session' if len(name) == 1 else name)
+orch = home / '.config/orch/orch'
+orch_cli = home / '.local/bin/orch'
+if orch_cli.is_symlink() and Path(os.readlink(orch_cli)) == orch:
+    links[orch] = source / 'bin/orch'
+elif not orch_cli.exists() and not orch_cli.is_symlink():
+    links[orch_cli] = source / 'bin/orch'
 if legacy.is_dir():
     for file in (source / 'buildplan').glob('*.ts'):
         if (legacy / file.name).exists():
@@ -56,7 +63,7 @@ def prepare():
         if check.returncode:
             sys.exit(check.stderr + check.stdout)
         result = json.loads(check.stdout)
-        if result.get('diagnostics') or not {'l','f','d','buildplan'} <= {a['name'] for a in result['actions']}:
+        if result.get('diagnostics') or not {'l','f','d','buildplan','work_resume','f_local','d_local'} <= {a['name'] for a in result['actions']}:
             sys.exit('Resolve Rex diagnostics before installing. ' + str(result.get('diagnostics')))
     changes = {}
     for dst, src in links.items():
@@ -64,6 +71,10 @@ def prepare():
             sys.exit('Missing source ' + str(src))
         if dst.is_symlink() and dst.resolve() == src.resolve():
             continue
+        if dst == orch and present(dst):
+            old = '5ce90b9d61c3688646815b3a3505b3b90a07eb271cabfe47998e5f553e8053d9'
+            if dst.is_symlink() or not dst.is_file() or hashlib.sha256(dst.read_bytes()).hexdigest() != old:
+                sys.exit('Preserve the customized orchestrator at ' + str(dst))
         if present(dst) and (dst.is_dir() or (dst.parent == home / 'bin' and dst.name != 'buildplan')
                              or dst == home / 'dev-profile' or dst.parent == data):
             sys.exit('Will not replace ' + str(dst))

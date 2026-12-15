@@ -21,10 +21,10 @@ files=(package.json package-lock.json buildplan/plan.ts buildplan/markdown.ts
 if [[ $mode = server ]]; then
   files+=(shared/actor.ts shared/store.ts shared/dev-profile-sessions.service)
 else
-  files+=(README.md HERE.md bin/dev-profile bin/buildplan bin/session
-    integrations/launch.ts integrations/agents.ts
-    buildplan/buildplan.ts buildplan/rex.ts buildplan/view.ts buildplan/sidecar.ts buildplan/ghostty.ts
-    shared/client.ts shared/actor.ts shared/store.ts
+  files+=(README.md HERE.md bin/dev-profile bin/buildplan bin/session bin/orch
+    integrations/launch.ts integrations/agents.ts integrations/{placement,handoff,routing}.ts integrations/buildplan.lua
+    buildplan/buildplan.ts buildplan/rex.ts buildplan/view.ts buildplan/sidecar.ts buildplan/ghostty.ts buildplan/edit.ts
+    shared/client.ts shared/actor.ts shared/store.ts shared/{commands,rex,context,pane,live,frame}.ts
     skills/build-plan/SKILL.md skills/build-plan/agents/openai.yaml)
 fi
 for f in "${files[@]}"; do

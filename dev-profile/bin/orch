@@ -1,0 +1,63 @@
+#!/bin/bash
+# Preserve project lookup for the cc and pi shell functions. Delegate all starts to F.
+set -eu
+project_path() {
+  local name="$1" dir
+  [[ -n "$name" ]] || return 1
+  case "$name" in
+    \~/*) name="$HOME/${name#\~/}" ;;
+  esac
+  if [[ $name = /* ]]; then
+    [[ -d "$name" ]] && (cd "$name" && pwd -P)
+    return
+  fi
+  for dir in "$HOME" "$HOME/infinity" "$HOME/source" "$HOME/work"; do
+    if [[ -d "$dir/$name" ]]; then (cd "$dir/$name" && pwd -P); return; fi
+  done
+  return 1
+}
+project_list() {
+  find "$HOME" "$HOME/infinity" "$HOME/source" "$HOME/work" -maxdepth 2 -name .git -type d -prune 2>/dev/null \
+    | sed 's|/\.git$||; /\/node_modules\//d' | sort -u \
+    | while IFS= read -r dir; do
+      if [[ $(uname) = Darwin ]]; then stamp=$(stat -f '%m' "$dir"); else stamp=$(stat -c '%Y' "$dir"); fi
+      printf '%s\t%s\n' "$stamp" "$dir"
+    done | sort -rn | cut -f2 | head -25
+}
+case "${1:-}" in
+  resolve) project_path "${2:-}" || { echo 'Choose a project directory.' >&2; exit 1; }; exit ;;
+  projects) project_list; exit ;;
+esac
+agent=${ORCH_AGENT:-cc}
+name=''
+flags=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --agent) agent="${2:?Choose an agent}"; shift ;;
+    cc|claude|pi|kimi|codex) agent=$1 ;;
+    --local|--m5|--vps|--background|--fresh) flags+=("$1") ;;
+    --client|--session) flags+=("$1" "${2:?Missing argument}"); shift ;;
+    --print|--dry-run) flags+=(--dry-run) ;;
+    -h|--help) echo 'orch [cc|pi|codex] [project] [--local] [--print] [--background]'; exit ;;
+    -*) echo 'Run orch --help for options.' >&2; exit 1 ;;
+    *) [[ -z $name ]] || { echo 'Choose one project.' >&2; exit 1; }; name=$1 ;;
+  esac
+  shift
+done
+if [[ -n $name ]]; then
+  dir=$(project_path "$name") || { echo 'Project not found.' >&2; exit 1; }
+elif ! dir=$(git rev-parse --show-toplevel 2>/dev/null); then
+  choices=()
+  while IFS= read -r item; do choices+=("$item"); done < <(project_list)
+  [[ ${#choices[@]} -gt 0 && -t 0 ]] || { echo 'Choose a project with orch PROJECT.' >&2; exit 1; }
+  select dir in "${choices[@]}"; do [[ -n $dir ]] && break; done
+  [[ -n $dir ]] || exit 1
+fi
+case "$agent" in
+  cc|claude) agent=claude; flags+=(--model "${ORCH_CC_MODEL:-claude-fable-5-2}") ;;
+  pi|kimi) agent=pi; flags+=(--model "${ORCH_PI_MODEL:-openrouter/moonshotai/kimi-k3.1-pro}") ;;
+  codex) ;;
+  *) echo 'Choose cc, pi or codex.' >&2; exit 1 ;;
+esac
+root=$(dirname "$(realpath "$0")")/..
+exec "$HOME/.bun/bin/bun" "$root/integrations/launch.ts" F --role orch --agent "$agent" --cwd "$dir" ${flags[@]+"${flags[@]}"} "$(basename "$dir")"
