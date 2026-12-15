@@ -7,12 +7,15 @@ type Block = { block_id: string; window_id: string; flavor: string }
 type Status = { records?: { id: string }[] }
 type View = { session_id: string; label: string; windows: { window_id: string; focused_block_id: string }[] }
 
-export const exe =
-  Bun.which('rex') ??
-  join(
-    homedir(),
+export function rexPath(platform: NodeJS.Platform, home: string, installed: string | null) {
+  if (installed) return installed
+  if (platform === 'linux') return join(home, '.local/bin/rex')
+  return join(
+    home,
     'Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex',
   )
+}
+export const exe = rexPath(process.platform, homedir(), Bun.which('rex'))
 const cli = join(import.meta.dir, 'buildplan.ts')
 export function rex<T>(...args: string[]): T {
   const result = execFileSync(exe, ['--autostart=false', ...args], {

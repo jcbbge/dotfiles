@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { rexPath } from '../buildplan/rex.ts'
 import { launch, parse, route, reason } from '../integrations/launch.ts'
 import { roleId, revisionHint } from '../integrations/handoff.ts'
 import { command, matches, type Start } from '../integrations/placement.ts'
@@ -17,6 +18,11 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
+test('Rex server actions find the launcher without shell startup files on either machine', () => {
+  expect(rexPath('linux', '/home/jrg', null)).toBe('/home/jrg/.local/bin/rex')
+  expect(rexPath('darwin', '/Users/jrg', null)).toContain('/Users/jrg/Library/Application Support/')
+  expect(rexPath('linux', '/home/jrg', '/tmp/test-rex')).toBe('/tmp/test-rex')
+})
 test('one letter routes to the intended computer and layout without submitting a prompt', async () => {
   for (const [letter, host, panes] of [
     ['L', 'M5', ['Agent', 'Shell']],

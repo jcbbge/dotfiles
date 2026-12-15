@@ -67,6 +67,8 @@ if [[ $mode = server ]]; then
   systemctl --user is-active --quiet "$unit"
 else
   ./bin/buildplan --local list >/dev/null
+  # Rex palette actions inherit the user service PATH rather than a login shell.
+  env PATH=/usr/bin:/bin "$HOME/.bun/bin/bun" -e 'import {rex} from "./buildplan/rex.ts";if(!Array.isArray(rex("ls","--json").sessions))process.exit(1)'
   bun integrations/launch.ts F --dry-run | jq -e '.host=="hive" and .storage=="Hive"' >/dev/null
   if [[ $mode = live ]]; then
     for cli in dev-profile buildplan F D L orch; do
