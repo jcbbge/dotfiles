@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(realpath "$0")")/..
+case "${1:-}" in
+  here)
+    printf 'Mode    %s\nHost    %s\nFolder  %s\n' "${DEV_PROFILE_MODE:-ordinary shell}" "$(hostname -s)" "$PWD"
+    "$root/bin/buildplan" here
+    ;;
+  snippet) cat "$root/HERE.md" ;;
+  *) cat "$root/README.md" ;;
+esac

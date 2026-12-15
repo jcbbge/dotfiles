@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Plan"
+  short_description: "Track a phased checklist in a compact Rex pane"
+  default_prompt: "Use $build-plan to show the work in a live, numbered checklist and update it as each step is verified."

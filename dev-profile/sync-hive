@@ -1,0 +1,63 @@
+#!/bin/bash
+# Explicit, one-shot refresh of the Deep runtime. No project or credential files.
+set -euo pipefail
+cd "$(dirname "$0")"
+files=(
+  README.md HERE.md bin/dev-profile bin/buildplan
+  integrations/launch.ts integrations/agents.ts
+  buildplan/buildplan.ts buildplan/plan.ts buildplan/markdown.ts buildplan/rex.ts
+  buildplan/view.ts buildplan/sidecar.ts buildplan/ghostty.ts
+  skills/build-plan/SKILL.md skills/build-plan/agents/openai.yaml
+)
+for path in "${files[@]}"; do
+  [[ -f "$path" && ! -L "$path" ]] || { echo "Missing runtime file $path" >&2; exit 1; }
+done
+if [[ ${1-} = --preview ]]; then printf '%s\n' "${files[@]}"; exit 0; fi
+[[ $# = 0 ]] || { echo 'Usage  ./sync-hive [--preview]' >&2; exit 1; }
+hostguard
+umask 077
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/dev-profile.XXXXXXXX")
+session=''
+hive_rex() { rex --autostart=false -S hive --timeout 30s "$@"; }
+release_profile_transfer() {
+  python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$tmp"
+  if [[ -n $session ]]; then
+    hive_rex session kill "$session"
+    hive_rex ls --json | jq -e --arg id "$session" '[.sessions[].session_id]|index($id)==null' >/dev/null
+  fi
+}
+trap release_profile_transfer EXIT
+export COPYFILE_DISABLE=1
+tar -cf - "${files[@]}" | tar -xf - -C "$tmp"
+cd "$tmp"
+digest=$(shasum -a 256 "${files[@]}" | shasum -a 256 | cut -d' ' -f1)
+transfer=$(hive_rex new "Profile copy $$" --json --keep-open --shell=none -- /usr/bin/true)
+session=$(jq -er '.session_id | select(startswith("session:"))' <<<"$transfer")
+anchor=$(jq -er '.initial_windows[0].block_ids[0]' <<<"$transfer")
+run_on_hive() {
+  hive_rex -s "$session" split -b "$anchor" --wait --focus=false --shell=none -- /bin/sh -ec "$@" >/dev/null
+}
+run_on_hive "$(cat <<'HIVE'
+  umask 077
+  test -x "$HOME/.bun/bin/bun"
+  test -x /usr/bin/flock
+  test ! -L "$HOME/.local/share/dev-profile"
+  mkdir -p "$HOME/.local/share/dev-profile" "$HOME/.local/bin"
+HIVE
+)"
+hive_rex cp -s "$session" -r README.md HERE.md bin buildplan integrations skills :/home/jrg/.local/share/dev-profile/
+run_on_hive "$(cat <<'HIVE'
+  cd "$HOME/.local/share/dev-profile"
+  digest=$1
+  shift
+  test "$(sha256sum "$@" | sha256sum | cut -d" " -f1)" = "$digest"
+  for cli in dev-profile buildplan; do
+    dest="$HOME/.local/bin/$cli"
+    test -x "bin/$cli"
+    if ! test -e "$dest" && ! test -L "$dest"; then ln -s "$PWD/bin/$cli" "$dest"; fi
+    test "$(readlink -f "$dest")" = "$PWD/bin/$cli"
+  done
+  ./bin/buildplan list >/dev/null
+HIVE
+)" verify "$digest" "${files[@]}"
+echo "Hive verified ${#files[@]} files. No services restarted."

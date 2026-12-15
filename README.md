@@ -1,109 +1,25 @@
-<<<<<<< HEAD
-# .dotfiles
+# Josh’s dotfiles
 
-Living configuration system. Drop in, use, don't think about it.
+Start with the [dev profile](dev-profile/README.md). It maps the Mac and VPS, daily tools and where each setting lives.
 
-## Quick Start (New Machine)
+| Type in Rex on the Mac | Opens |
+| --- | --- |
+| `L` | Light on M5 with a stock agent and shell. Tools can run without approval. |
+| `F` | Focused on M5 with the live phased build plan. |
+| `D` | Deep on the Hive VPS with a persistent session and its own plan. |
 
-```bash
-git clone <this-repo> ~/.dotfiles
-cd ~/.dotfiles/dotter
-./install
-```
+Codex is the default. Add `claude` or `pi` to choose another agent. Try `F pi "Catalog" --dry-run` to check a launch. The [agent orientation](dev-profile/HERE.md) and [optional plan skill](dev-profile/skills/build-plan/SKILL.md) live alongside the launcher. Use `dev-profile here` for your current location and next step.
 
-Done. Your shell, editor, and dev environment are set up.
+## Set up the everyday profile
 
-## The Rules
+From this checkout run `./dev-profile/install --preview`. The [profile setup notes](dev-profile/README.md#install-and-maintain) cover installation, backups and the Hive runtime. The profile works independently of the machine installers. It leaves existing agent settings and global skills in place.
 
-**Core configs** (`taxonomy/core/`): Always synced. Just work here.
+## Other machine setup
 
-**Ephemeral** (`taxonomy/ephemeral/`): Scripts and aliases you might share later.
+These are separate entry points for a Mac. Review them before running, especially on an existing workstation.
 
-**Experimental** (`taxonomy/experimental/`): Try stuff here. Never commits. If you like it, move to core.
+- `./install` calls [dotter/install](dotter/install) for [taxonomy/core](taxonomy/core) and [state.json](state.json).
+- [install.sh](install.sh) is the broader macOS bootstrap. It covers Homebrew, npm, Cargo, shell and Git configuration. Review [Brewfile](Brewfile), [npm/globals.sh](npm/globals.sh), [cargo/install.sh](cargo/install.sh), [shell](shell/) and [git](git/).
+- Check [GUI apps](apps/README.md), [LaunchAgents](launchagents/README.md) and [scripts](scripts/) separately. Fill template placeholders locally. Restore private SSH, cloud and other credentials outside Git.
 
-**Deprecated** (`taxonomy/deprecated/`): Old stuff with dates. Historical record.
-
-## Managing Flux
-
-**Adding a new tool:**
-1. Just... use it
-2. Config goes in `taxonomy/core/`
-3. Re-run `./dotter/install`
-
-**Trying something:**
-1. Drop config in `taxonomy/experimental/`
-2. Use it
-3. Like it? Move to core. Don't? Delete it. No repo pollution.
-
-**Switching profiles (work vs personal):**
-Edit `state.json` → change `active_profile` → re-run `./install`
-
-## State
-
-`state.json` tracks what's active. Look at it, don't usually edit it.
-
-## The 30-Day Rule
-
-If you haven't touched a core config in 30 days, it moves to deprecated/. Keeps the garden clean.
-=======
-# dotfiles
-
-Portable macOS setup for this workstation, including shell config, tooling and brain-stack operational notes.
-
-## Assumptions
-
-- Target machine is macOS (Apple Silicon preferred)
-- You will run this repo as your user account
-- Secrets are provided manually using `{{PLACEHOLDER}}` replacements
-- Private credentials are copied manually and never committed
-
-## Quick start
-
-```bash
-cd ~/dotfiles
-chmod +x install.sh
-./install.sh
-```
-
-## What this repo installs
-
-- Homebrew formulas and casks from `Brewfile`
-- Global npm tools from `npm/globals.sh`
-- Cargo binaries from `cargo/install.sh`
-- Shell dotfiles (`.zshrc`, `.zprofile`)
-- Git config (`.gitconfig`, `.gitignore_global`)
-
-Agent Core distributes shared capabilities through Executor. Both dotfiles installers leave harness settings and skill trees alone.
-
-## Runtime targets (reference)
-
-- node `v25.6.0` (homebrew)
-- bun `1.3.10`
-- deno `2.6.8`
-- python3 `3.14.2`
-- go `1.25.7`
-- rustc `1.94.1`
-
-## Manual post-install checklist
-
-1. Replace placeholders in templated files
-2. Copy private dirs manually:
-   - `~/.ssh`
-   - `~/.aws`
-3. Install manual binaries:
-   - `rtk` into `~/.local/bin`
-   - `opencode` custom installer into `~/.opencode/bin`
-4. Load and verify LaunchAgents (see `launchagents/README.md`)
-5. Install GUI apps (see `apps/README.md`)
-
-## Layout
-
-- `shell/` — zsh config
-- `git/` — git config and global ignores
-- `npm/` — npm global package setup
-- `cargo/` — cargo install scripts
-- `harnesses/` — retired installer note
-- `launchagents/` — launchd setup docs for brain stack
-- `scripts/` — notes for `~/bin` scripts
-- `apps/` — GUI app install checklist
->>>>>>> 37f2d0b (init: full macOS dev environment setup)
+[Shared agent capabilities](harnesses/README.md) come from Agent Core through Executor. The profile adds its short plan context only to Focused and Deep sessions.

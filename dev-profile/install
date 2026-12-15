@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Install just the Mac profile. Leave agents, other Rex settings and running sessions alone."""
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+home = Path.home()
+source = Path(__file__).resolve().parent
+legacy = home / '.claude/buildplan'
+data = home / '.local/share/buildplan'
+lua = home / '.config/rex/buildplan.lua'
+init = lua.with_name('init.lua')
+backup = home / '.local/state/dev-profile/backups' / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+load = 'dofile(os.getenv("HOME") .. "/.config/rex/buildplan.lua")'
+links = {home / 'dev-profile': source, lua: source / 'integrations/buildplan.lua'}
+for name in ['buildplan', 'dev-profile', 'L', 'F', 'D']:
+    links[home / 'bin' / name] = source / 'bin' / ('session' if len(name) == 1 else name)
+if legacy.is_dir():
+    for file in (source / 'buildplan').glob('*.ts'):
+        if (legacy / file.name).exists():
+            links[legacy / file.name] = file
+
+def present(path):
+    return path.is_symlink() or path.exists()
+
+
+def prepare():
+    if sys.platform != 'darwin':
+        sys.exit('Install the launcher on the Mac. Hive uses the runtime files only.')
+    if not (home / '.bun/bin/bun').is_file() or not shutil.which('rex'):
+        sys.exit('This profile needs Rex on PATH and ~/.bun/bin/bun.')
+    for key in ['plans', 'sessions']:
+        old, new = legacy / key, data / key
+        if old.is_dir():
+            if present(new) and new.resolve() != old.resolve():
+                sys.exit('Two plan stores found. Reconcile before installing. ' + str(new))
+            links[new] = old
+        elif present(new) and not new.is_dir():
+            sys.exit('Expected a directory at ' + str(new))
+    original = init.read_text() if init.exists() else ''
+    if 'buildplan.lua' in original and load not in original:
+        sys.exit('Review the existing custom buildplan loader in ' + str(init))
+    updated = original if load in original else original.rstrip() + '\n' + load + '\n'
+    if updated != original and init.is_symlink():
+        sys.exit('Add this line to the owner of the linked Rex config\n' + load)
+    with tempfile.TemporaryDirectory(prefix='dev-profile-check-') as work:
+        staged = Path(work) / 'init.lua'
+        staged.write_text(updated.replace(load, 'dofile(' + json.dumps(str(links[lua])) + ')'))
+        check = subprocess.run(['rex','--autostart=false','config','check','--json',str(staged)],
+                               capture_output=True, text=True)
+        if check.returncode:
+            sys.exit(check.stderr + check.stdout)
+        result = json.loads(check.stdout)
+        if result.get('diagnostics') or not {'l','f','d','buildplan'} <= {a['name'] for a in result['actions']}:
+            sys.exit('Resolve Rex diagnostics before installing. ' + str(result.get('diagnostics')))
+    changes = {}
+    for dst, src in links.items():
+        if not src.exists():
+            sys.exit('Missing source ' + str(src))
+        if dst.is_symlink() and dst.resolve() == src.resolve():
+            continue
+        if present(dst) and (dst.is_dir() or (dst.parent == home / 'bin' and dst.name != 'buildplan')
+                             or dst == home / 'dev-profile' or dst.parent == data):
+            sys.exit('Will not replace ' + str(dst))
+        changes[dst] = src
+    if updated != original:
+        changes[init] = updated
+    return changes
+
+
+def install(changes):
+    touched = []
+    try:
+        for dst, src in changes.items():
+            dst.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            old = backup / dst.relative_to(home)
+            if present(dst):
+                old.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                shutil.copy2(dst, old, follow_symlinks=False)
+            with tempfile.TemporaryDirectory(dir=dst.parent) as work:
+                tmp = Path(work) / 'replacement'
+                if dst == init:
+                    tmp.write_text(src)
+                else:
+                    tmp.symlink_to(src)
+                os.replace(tmp,dst)
+            touched.append((dst,old))
+        for key in ['plans','sessions']:
+            (data / key).mkdir(parents=True, exist_ok=True, mode=0o700)
+        if changes:
+            subprocess.run(['rex','--autostart=false','config','check','--json'], check=True,
+                            stdout=subprocess.DEVNULL)
+    except BaseException:
+        for dst, old in reversed(touched):
+            if present(old):
+                os.replace(old,dst)
+            else:
+                dst.unlink()
+        raise
+    if backup.exists():
+        print('Previous files saved in', backup)
+    print('Updated', len(changes), 'paths.' if changes else 'paths. Already installed.')
+    if changes:
+        print('Use rex config reload after checking hostguard. Running sessions stay open.')
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    if sys.argv[1:] not in ([], ['--preview']):
+        sys.exit('Usage  ./install [--preview]')
+    changes = prepare()
+    if '--preview' in sys.argv:
+        for dst in changes:
+            print('Update' if present(dst) else 'Add', dst)
+    else:
+        install(changes)
