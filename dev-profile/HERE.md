@@ -1,3 +1,7 @@
-You are in {{mode}}. Rex hosts this session. The live build plan is {{plan}}.
-Run `buildplan -p {{plan}} here` first. If it is a starter, turn Josh’s first request into short dependency-ordered phases and steps. Pipe Markdown to `buildplan -p {{plan}} write` with headings like `## Phase 1 — Verify` and one `- [ ] Check the result | optional detail` per step. The pane numbers steps across phases. Mark verified steps with `buildplan -p {{plan}} check 01 02`. Reopen a step with `uncheck`. Resume existing work and edit linked Markdown at its source.
-Respect the project’s own instructions and the scope Josh selected. Use Executor for shared tools when needed. Never assume an ambient Rex pane is the intended target. See `dev-profile` for the map.
+You are in {{mode}}. Rex hosts this terminal. {{location}}
+
+Read `{{command}} here` before starting. Use the current plan if it fits. Replace a starter with the outcome Josh selected. {{next}} Pipe Markdown to `{{command}} write` using `## Phase 1 — Verify` and `- [ ] Check the result | optional detail`. Steps are numbered across phases. Mark only verified steps with `{{command}} check 01 02`. Use `uncheck` to reopen. Keep linked documents at their source. Leave completed plans collapsed. End a session only at Josh’s request.
+
+Keep coordination and delegated work on Hive by default. Keep the M5 available for local models. An explicit M5 run stays local and does not grant permission for a local swarm. Reuse existing owners, respect host capacity and avoid duplicate assignments. Handoff context consists of the shared plan and project reference. Check the actual files and working revision before changing anything.
+
+Respect project instructions and Josh's selected scope. Use Executor for shared tools when needed. Target exact Rex sessions and blocks. See `dev-profile` for the map.

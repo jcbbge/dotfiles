@@ -152,12 +152,16 @@ export function lightCodex(cwd: string, homeDir: string = home, executor = false
   return args
 }
 
-export function prepare(agent: Agent, tier: Tier, key?: string, executor = false) {
+export type Orientation = { session?: string; pin?: boolean; origin?: string; role?: string; model?: string }
+export function prepare(agent: Agent, tier: Tier, key?: string, executor = false, options: Orientation = {}) {
   const isLight = tier === 'L'
   const env = { ...process.env }
   const file = binary(agent, isLight)
   for (const name of [
     'BUILDPLAN_NAME',
+    'BUILDPLAN_SESSION',
+    'BUILDPLAN_PIN',
+    'DEV_PROFILE_HIVE_RUNTIME',
     'BUILDPLAN_HOME',
     'CODEX_SESSION_ID',
     'CODEX_THREAD_ID',
@@ -204,25 +208,70 @@ export function prepare(agent: Agent, tier: Tier, key?: string, executor = false
     return { file, env, args: lightCodex(process.cwd(), home, executor) }
   }
   if (!key || !/^[a-z0-9-]+$/.test(key)) throw Error('A plan key is required.')
-  env.BUILDPLAN_NAME = key
-  env.DEV_PROFILE_MODE = tier === 'F' ? 'Focused' : 'Deep'
+  const settings: Record<string, string> = { DEV_PROFILE_MODE: tier === 'F' ? 'Focused' : 'Deep' }
+  const host = process.platform === 'darwin' ? 'M5' : 'the Hive VPS'
+  if (options.session) {
+    settings.BUILDPLAN_SESSION = options.session
+    if (options.pin) settings.BUILDPLAN_PIN = key
+  } else settings.BUILDPLAN_NAME = key
+  Object.assign(env, settings)
+  const command = options.session
+    ? 'buildplan --session ' + options.session + (options.pin ? ' -p ' + key : '')
+    : 'buildplan --local -p ' + key
+  const location = options.session
+    ? 'You share working session ' +
+      options.session +
+      ' with the other computer. ' +
+      (options.pin ? 'Stay on plan ' + key + '.' : 'The pane follows the active plan.')
+    : 'This is a local file plan on M5. Keep it offline.'
   const context = readFileSync(join(profile, 'HERE.md'), 'utf8')
     .trim()
-    .replaceAll('{{plan}}', key)
-    .replaceAll('{{mode}}', tier === 'F' ? 'Focused on M5' : 'Deep on the Hive VPS')
-  const detail =
+    .replaceAll('{{command}}', command)
+    .replaceAll('{{location}}', location)
+    .replaceAll('{{mode}}', settings.DEV_PROFILE_MODE + ' on ' + host)
+    .replaceAll(
+      '{{next}}',
+      options.pin
+        ? 'Stay on this assigned plan.'
+        : options.session
+          ? 'For each new request, use ' +
+            command +
+            ' quick "Title" "First step" "Final check" for a short task or ' +
+            command +
+            ' new "Title" for a saved plan.'
+          : 'This plan uses local files. Stay offline and update only the assigned local plan.',
+    )
+  const detail = [
+    options.pin
+      ? 'You are assigned only this plan. Do not change the active plan or create another one.'
+      : '',
     tier === 'D'
-      ? '\nAfter Josh gives you the outcome, own it through verification and authorized delivery on the VPS. Reuse an existing work unit or handoff where applicable. Do not duplicate a running assignment.'
-      : ''
+      ? 'After Josh supplies an outcome, mark a pending plan with ' +
+        command +
+        ' handoff and own it through verification and authorized delivery. If the work stops before completion, record why and use ' +
+        command +
+        ' return when ownership ends.'
+      : '',
+    options.origin,
+    options.role,
+  ]
+    .filter(Boolean)
+    .map((line) => '\n' + line)
+    .join('')
   const args =
     agent === 'codex'
       ? [
+          '--no-daemon',
           '-c',
           'developer_instructions=' + JSON.stringify(context + detail),
           '-c',
-          'shell_environment_policy.set.BUILDPLAN_NAME=' + JSON.stringify(key),
-          '-c',
-          'shell_environment_policy.set.DEV_PROFILE_MODE=' + JSON.stringify(env.DEV_PROFILE_MODE),
+          'shell_environment_policy.set.DEV_PROFILE_MODE=' + JSON.stringify(settings.DEV_PROFILE_MODE),
+          ...Object.entries(settings)
+            .filter(([name]) => name !== 'DEV_PROFILE_MODE')
+            .flatMap(([name, value]) => [
+              '-c',
+              'shell_environment_policy.set.' + name + '=' + JSON.stringify(value),
+            ]),
         ]
       : [
           ...(agent === 'pi'
@@ -244,5 +293,6 @@ export function prepare(agent: Agent, tier: Tier, key?: string, executor = false
           '--append-system-prompt',
           context + detail,
         ]
+  if (options.model && agent !== 'codex') args.push('--model', options.model)
   return { file, env, args }
 }

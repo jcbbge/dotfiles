@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch, parse, route } from '../integrations/launch.ts'
+import { command, matches, type Start } from '../integrations/placement.ts'
+import { mapPath } from '../integrations/routing.ts'
+import { sessionId, type Placement } from '../shared/model.ts'
 import { lightCodex, profile } from '../integrations/agents.ts'
 
 let folder: string
@@ -13,18 +16,18 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
-test('one letter routes to the intended computer and layout without submitting a prompt', () => {
+test('one letter routes to the intended computer and layout without submitting a prompt', async () => {
   for (const [letter, host, panes] of [
     ['L', 'M5', ['Agent', 'Shell']],
-    ['F', 'M5', ['Agent', 'Build plan']],
+    ['F', 'hive', ['Agent', 'Build plan']],
     ['D', 'hive', ['Agent', 'Build plan']],
   ] as const) {
     const request = parse([letter, '--dry-run'], folder)
-    const result = launch(request)
+    const result = await launch(request)
     expect(result.host).toBe(host)
     expect(result.agent).toBe('codex')
     expect(result.panes).toEqual([...panes])
-    expect(result.directory).toBe(letter === 'D' ? 'VPS home' : folder)
+    expect(result.directory).toBe(letter === 'D' ? '/home/jrg' : folder)
     expect(request.task).toBeUndefined()
     expect('session_id' in result).toBe(false)
   }
@@ -67,31 +70,62 @@ test('agent, folder, reuse, and handoff options are explicit', () => {
 })
 
 test('a Deep handoff is one argument to Hive and never included in the returned metadata', () => {
-  const cli = join(profile, 'integrations/launch.ts')
-  const fake = join(folder, 'rex')
-  const log = join(folder, 'arguments.json')
-  writeFileSync(
-    fake,
-    '#!' +
-      process.execPath +
-      '\n' +
-      'await Bun.write(process.env.ARG_LOG,JSON.stringify(process.argv.slice(2)))\n' +
-      'console.log(JSON.stringify({session_id:"session:mock",initial_windows:[{block_ids:["block:mock"]}]}))\n',
-    { mode: 0o700 },
-  )
   const task = 'Inspect this "example" & report $(anything)'
-  const run = Bun.spawnSync([process.execPath, cli, 'D', '--background', '--task', task, 'Review'], {
-    env: { ...process.env, PATH: folder + ':' + process.env.PATH, ARG_LOG: log },
-  })
-  expect(run.stderr.toString()).toBe('')
-  expect(run.exitCode).toBe(0)
-  const args: string[] = JSON.parse(readFileSync(log, 'utf8'))
-  expect(args.slice(0, 4)).toEqual(['--autostart=false', '-S', 'hive', 'new'])
+  const launch = parse(['D', '--background', '--task', task, 'Review'], folder)
+  const p: Start = {
+    ...launch,
+    session: sessionId(),
+    label: 'Review',
+    key: 'review',
+    pin: true,
+    previous: '',
+  }
+  const args = command(p)
+  expect(args.slice(0, 3)).toEqual(['-S', 'hive', 'new'])
+  expect(args).toContain('--shell=none')
   expect(args).not.toContain(folder)
   expect(args.at(-1)).toBe(task)
   expect(args.filter((a) => a === task)).toHaveLength(1)
-  expect(run.stdout.toString()).not.toContain('anything')
-  expect(JSON.parse(run.stdout.toString())).toMatchObject({ selected: false, handoff: true })
+  expect(args.slice(0, -1).join(' ')).not.toContain('anything')
+  expect(JSON.stringify(route(p))).not.toContain('anything')
+  expect(route(p)).toMatchObject({ host: 'hive', handoff: true })
+})
+
+test('mapping works in both directions and M5 can work with and without Hive', () => {
+  expect(mapPath('/Users/jrg/infinity/arc/apps/api', 'hive')).toBe('/home/jrg/arc/apps/api')
+  expect(mapPath('/home/jrg/arc/apps/api', 'M5')).toBe('/Users/jrg/infinity/arc/apps/api')
+  expect(mapPath('/Users/jrg-other/arc', 'hive')).toBe('/Users/jrg-other/arc')
+  expect(mapPath('/home/jrg/archive', 'M5')).toBe('/Users/jrg/archive')
+  expect(route(parse(['F', '--local'], folder))).toMatchObject({ host: 'M5', storage: 'Hive' })
+  expect(route(parse(['F', '--offline'], folder))).toMatchObject({ host: 'M5', storage: 'M5' })
+  expect(route(parse(['D', '--local'], folder))).toMatchObject({ host: 'M5', storage: 'Hive' })
+  expect(() => parse(['D', '--offline'], folder)).toThrow()
+  expect(() => parse(['F', '--offline', '--session', sessionId()], folder)).toThrow()
+  expect(() => parse(['F', '--local', '--vps'], folder)).toThrow()
+  expect(() => parse(['F', '--session', 'bad'], folder)).toThrow()
+  expect(() => parse(['F', '--role', 'bad;cmd'], folder)).toThrow()
+})
+
+test('deep follows a specific plan even across machines and focused views are independent', () => {
+  const request = parse(['D', '--session', sessionId()], folder)
+  const p: Start = { ...request, label: 'Review', key: 'review', pin: true, previous: '' }
+  const r: Placement = {
+    tier: 'D',
+    host: 'M5',
+    key: 'review',
+    session: 's',
+    anchor: 'b',
+    pin: true,
+    agent: 'pi',
+    ready: true,
+  }
+  expect(matches(r, p)).toBe(true)
+  expect(matches({ ...r, key: 'other' }, p)).toBe(false)
+  expect(matches({ ...r, tier: 'F' }, { ...p, tier: 'F' })).toBe(false)
+  expect(
+    matches({ ...r, tier: 'F', host: 'hive', pin: false }, { ...p, tier: 'F', pin: false, key: 'another' }),
+  ).toBe(true)
+  expect(matches({ ...r, tier: 'F', host: 'hive' }, { ...p, tier: 'F', pin: false })).toBe(false)
 })
 
 test('Light suppresses nested skills and both MCP transports even before a folder is trusted', () => {
@@ -145,18 +179,22 @@ test('only Light bypasses approvals, only Focused and Deep agents get an orienta
     ';' +
     'const out=[];for(const a of ["codex","claude","pi"])for(const t of ["L","F","D"]){' +
     'const cfg=prepare(a,t,t==="L"?undefined:"the-plan");' +
-    'out.push({a,t,args:cfg.args,key:cfg.env.BUILDPLAN_NAME,mode:cfg.env.DEV_PROFILE_MODE})}console.log(JSON.stringify(out))'
+    'out.push({a,t,args:cfg.args,key:cfg.env.BUILDPLAN_NAME,mode:cfg.env.DEV_PROFILE_MODE,session:cfg.env.BUILDPLAN_SESSION,pin:cfg.env.BUILDPLAN_PIN})}console.log(JSON.stringify(out))'
   const child = Bun.spawnSync([process.execPath, '-e', script], {
     cwd: folder,
     env: {
       HOME: folder,
       PATH: stock,
       BUILDPLAN_NAME: 'wrong',
+      BUILDPLAN_SESSION: 'bad',
+      BUILDPLAN_PIN: 'bad',
       DEV_PROFILE_MODE: 'wrong',
     },
   })
   expect(child.exitCode).toBe(0)
-  for (const { a, t, args, key, mode } of JSON.parse(child.stdout.toString())) {
+  for (const { a, t, args, key, mode, session, pin } of JSON.parse(child.stdout.toString())) {
+    expect(session).toBeUndefined()
+    expect(pin).toBeUndefined()
     const flags = args.join(' ')
     expect(flags.includes('--dangerously-')).toBe(t === 'L' && a !== 'pi')
     expect(flags.includes('the-plan')).toBe(t !== 'L')
