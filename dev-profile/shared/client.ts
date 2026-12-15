@@ -62,8 +62,8 @@ export function connect(id: string) {
   const api = client()
   const viewer = () =>
     api.planSession.get([id], { params: ticket(id, 'read'), getParams: async () => ticket(id, 'read') })
-  const read = async (name = '', offset = 0): Promise<Snapshot> =>
-    bounded(async () => result(await viewer().view(name, offset)))
+  const read = async (name = '', offset = 0, saved = false): Promise<Snapshot> =>
+    bounded(async () => result(await viewer().view(name, offset, saved)))
   const change = async (cmd: Omit<Mutation, 'request'> & { request?: string }): Promise<Receipt> => {
     const request = cmd.request || randomUUID()
     const payload = { ...cmd, request }

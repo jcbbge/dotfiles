@@ -4,7 +4,7 @@ import { basename, dirname, relative } from 'node:path'
 import { clean, label, slug, load, type Plan } from '../buildplan/plan.ts'
 import { items, progress } from '../buildplan/view.ts'
 import { sessionEdit, sessionId, subject, checkName, type Origin, type Snapshot } from './model.ts'
-import { cache, cached, line } from './context.ts'
+import { cache, cached, line, remember } from './context.ts'
 import { withSession, sessions } from './client.ts'
 
 type Options = {
@@ -121,7 +121,7 @@ export function describe(id: string, v: Snapshot, offline = false) {
   if (p.starter) console.log('Starter outline. Use buildplan write to set the steps.')
   const next = items(p).find((row) => !row.count && !row.done)
   if (next) console.log('Next ' + short(next.number) + '  ' + next.text)
-  else if (subject(p).complete)
+  else if (subject(p).complete && !v.ended)
     console.log('✓ ' + clean(label(p)) + '  ·  For the next request use buildplan quick or buildplan new.')
 }
 export async function sessionList(cursor = '') {
@@ -146,6 +146,7 @@ export async function sessionList(cursor = '') {
 export async function runShared(command: string, rest: string[], opt: Options) {
   const { id, named, block, ghostty, request, revision } = opt
   const json = rest.includes('--json')
+  const all = rest.includes('--all')
   rest = rest.filter((a) => !['--json', '--all'].includes(a))
   const text = rest.join(' ')
   if (command === 'sessions') {
@@ -162,7 +163,15 @@ export async function runShared(command: string, rest: string[], opt: Options) {
   if (command === 'start') {
     const title = clean(text || 'Work')
     const key = checkName(slug(named || title))
-    const created = await createSession(title, key)
+    const { repository, currentHost } = await import('../integrations/routing.ts')
+    const repo = repository(process.cwd())
+    const created = await createSession(
+      title,
+      key,
+      repo.project,
+      undefined,
+      repo.revision ? { revision: repo.revision, dirty: !!repo.sourceDirty, host: currentHost } : undefined,
+    )
     console.log(json ? JSON.stringify({ session: created, plan: key }) : created)
     return
   }
@@ -184,12 +193,16 @@ export async function runShared(command: string, rest: string[], opt: Options) {
     return pane(id, pinned)
   }
   if (command === 'open') {
+    const selected = text ? checkName(slug(text)) : pinned
+    await withSession(id, (c) => c.read(selected))
     if (block) {
       const { openSessionPane } = await import('./rex.ts')
-      console.log(JSON.stringify(openSessionPane(block, id, text || pinned)))
+      console.log(JSON.stringify(openSessionPane(block, id, selected)))
     } else if (ghostty) {
       const { openGhostty } = await import('../buildplan/ghostty.ts')
-      console.log(JSON.stringify(openGhostty(ghostty, undefined, id)))
+      const view = openGhostty(ghostty, undefined, id)
+      remember('ghostty-' + ghostty.toLowerCase(), id)
+      console.log(JSON.stringify(view))
     } else throw Error('Select the Rex block or Ghostty terminal.')
     return
   }
@@ -222,7 +235,7 @@ export async function runShared(command: string, rest: string[], opt: Options) {
     const target = creating || command === 'use' || command === 'end' || command === 'list' ? '' : pinned
     let v: Snapshot
     try {
-      v = await c.read(target)
+      v = await c.read(target, 0, command === 'list' && all)
     } catch (e) {
       const old = cached(id)
       if (!reading || json || !old || (target && target !== old.plan?.name)) throw e
@@ -239,7 +252,7 @@ export async function runShared(command: string, rest: string[], opt: Options) {
     if (command === 'list') {
       const rows = [...v.recent]
       while (rows.length < v.total) {
-        const page = await c.read('', rows.length)
+        const page = await c.read('', rows.length, all)
         if (page.revision !== v.revision || !page.recent.length) throw Error('Plans changed. Run list again.')
         rows.push(...page.recent)
       }

@@ -72,6 +72,8 @@ test('end clears temporary work, retains saved and running work, and cannot be u
   expect(ended.plan).toBeUndefined()
   await expect(snapshot(sql, 'scratch')).rejects.toThrow('Unknown plan')
   expect((await snapshot(sql, 'test')).plan!.title).toBe('Test')
+  expect((await snapshot(sql, '', 0, true)).recent.map((r) => r.name)).toEqual(['deep', 'test'])
+  expect((await snapshot(sql, 'deep')).recent.map((r) => r.name)).toEqual(['deep'])
   await expect(run('start', 0, ['Again'])).rejects.toThrow('ended')
   await expect(run('new', 5, ['Again'], 'again')).rejects.toThrow('ended')
   await run('check', 2, ['01'], 'deep')

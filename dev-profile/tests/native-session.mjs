@@ -76,6 +76,8 @@ try {
     true,
   )
   assert.equal((await viewer.view('', 0)).value.ended, true)
+  assert.equal((await viewer.view('', 0, true)).value.recent.length, 1)
+  assert.equal((await viewer.view('', 0)).value.recent.length, 0)
   await viewer.dispose()
   console.log(
     'PASS native auth, transactions, scope, concurrent ownership, events, retry, stale edit and end',

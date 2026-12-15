@@ -50,7 +50,7 @@ const HELP = `buildplan — a live, phased checklist for Rex and Ghostty
   buildplan rm <id>                  remove a phase (1) or a step (1.2)
   buildplan focus <phase|auto>       pin the status line to a phase
   buildplan show [--all]             print the current phase or the whole plan
-  buildplan list                     list plans and progress
+  buildplan list [--all]             find plan keys, including saved ones after end
   buildplan new <name>               create a plan and show it in this session
   buildplan use <name>               select an existing plan in this session
   buildplan --local release          stop showing a local plan
@@ -111,7 +111,7 @@ async function main() {
   if (
     !ghostty &&
     !block &&
-    !explicit &&
+    (!explicit || argv[0] === 'open') &&
     ownTerminal &&
     process.env.TERM_PROGRAM === 'ghostty' &&
     (argv[0] === 'open' || (!named && !process.env.BUILDPLAN_NAME && !process.env.CLAUDE_CODE_SESSION_ID))
@@ -126,11 +126,29 @@ async function main() {
   if (!local && argv[0] && !['--help', 'help', '-h'].includes(argv[0])) {
     const { attached } = await import('../shared/context.ts')
     const { validId } = await import('../shared/model.ts')
-    const id = explicit
+    let id = explicit
       ? validId(explicit)
         ? explicit
         : undefined
       : process.env.BUILDPLAN_SESSION || attached(session)
+    if (explicit?.startsWith('s-') && !id)
+      throw Error('Use the full working session ID from buildplan sessions.')
+    if (
+      !id &&
+      !explicit &&
+      argv[0] === 'open' &&
+      (block || ghostty) &&
+      !process.env.BUILDPLAN_NAME &&
+      !boundPlan(session)
+    ) {
+      const title = argv.slice(1).join(' ') || named || 'Work'
+      if (!named && !existsSync(planPath(title))) {
+        const { createSession } = await import('../shared/commands.ts')
+        const { slug } = await import('./plan.ts')
+        id = await createSession(title, (slug(title) || 'work').slice(0, 90).replace(/-+$/, ''))
+        argv.splice(1)
+      }
+    }
     if (id || argv[0] === 'sessions' || argv[0] === 'start') {
       const { runShared } = await import('../shared/commands.ts')
       await runShared(argv[0], argv.slice(1), {

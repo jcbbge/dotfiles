@@ -41,7 +41,7 @@ export function frame(v: Snapshot | undefined, online: boolean, mode: Mode, pick
   const heading = fit(mode === 'list' ? 'PLANS' : detail ? 'DETAILS' : 'SESSION', w - width(code) - 1)
   const divider = dim('─'.repeat(w))
   const lines = [gold(heading) + fill(w - width(code + heading)) + (online ? dim(code) : gold(code)), divider]
-  const page = v?.recent ?? []
+  const page = v?.ended && plan ? [subject(plan)] : (v?.recent ?? [])
   if (!online && v && h > 10) lines.push(gold(fit('Last update · Read only', w)))
   if (!list && plan) {
     const other = page.filter((r) => r.name !== plan.name)
@@ -49,7 +49,7 @@ export function frame(v: Snapshot | undefined, online: boolean, mode: Mode, pick
       const take = Math.min(3, Math.floor((h - 12) / 2))
       const recent = other.slice(0, take)
       for (const row of recent.reverse()) lines.push(summary(row, w, false))
-      const more = (v?.total ?? 0) - 1 - recent.length
+      const more = v?.ended ? 0 : (v?.total ?? 0) - 1 - recent.length
       if (more > 0) lines.push(dim(fit(' +' + more + ' earlier   b Browse', w)))
       if (other.length) lines.push('')
     }
@@ -91,7 +91,7 @@ export function frame(v: Snapshot | undefined, online: boolean, mode: Mode, pick
   } else {
     const room = Math.max(1, h - lines.length - 3)
     const start = Math.max(0, Math.min(pick - room + 1, page.length - room))
-    if (v.total > room || v.offset)
+    if (!v.ended && (v.total > room || v.offset))
       lines.push(dim(fit(' ' + (v.offset + pick + 1) + ' / ' + v.total + '  ·  ← → pages', w)))
     for (const [i, r] of page.slice(start, start + room).entries())
       lines.push(summary(r, w, start + i === pick && mode === 'list'))

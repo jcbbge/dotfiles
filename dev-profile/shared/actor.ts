@@ -18,8 +18,8 @@ const planSession = actor({
       throw new UserError('Session authentication failed.')
   },
   actions: {
-    view(c, key = '', offset = 0) {
-      return respond(() => c.db.transaction((tx) => snapshot(tx, key, offset)))
+    view(c, key = '', offset = 0, saved = false) {
+      return respond(() => c.db.transaction((tx) => snapshot(tx, key, offset, saved)))
     },
     locations(c) {
       return respond(() => c.db.transaction((tx) => placements(tx)))
@@ -50,7 +50,7 @@ const planSession = actor({
 })
 export const registry = setup({
   use: { planSession },
-  node: { poolName: pool, version: 2 },
+  node: { poolName: pool, version: 3 },
   startServices: false,
 })
 if (import.meta.main) {

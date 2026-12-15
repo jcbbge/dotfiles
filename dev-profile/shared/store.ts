@@ -37,14 +37,15 @@ const metadata = async (db: Db) =>
   (await read<Meta>(db, 'SELECT data FROM session_state WHERE id=1')) ?? empty()
 const readPlan = (db: Db, key: string) =>
   read<Plan>(db, 'SELECT payload AS data FROM plans WHERE key=?', [checkName(key)])
-export async function snapshot(db: Db, key = '', offset = 0): Promise<Snapshot> {
+export async function snapshot(db: Db, key = '', offset = 0, saved = false): Promise<Snapshot> {
   if (!Number.isSafeInteger(offset) || offset < 0) throw Error('Invalid page.')
   const state = await metadata(db)
   if (!state.revision) throw Error('Session has not started.')
   const selected = key || state.active
   const plan = selected ? await readPlan(db, selected) : undefined
   if (selected && !plan) throw Error('Unknown plan in this session.')
-  if (state.ended && !key) return { ...state, offset: 0, recent: [], total: 0 }
+  if (state.ended && key && plan) return { ...state, plan, offset: 0, recent: [subject(plan)], total: 1 }
+  if (state.ended && !key && !saved) return { ...state, offset: 0, recent: [], total: 0 }
   const rows = await db.execute<{ summary: string }>(
     'SELECT summary FROM plans ORDER BY touched DESC LIMIT 20 OFFSET ?',
     offset,
@@ -65,6 +66,14 @@ export async function claim(db: Db, entry: Placement, expected: string) {
   const plan = await readPlan(db, entry.key)
   if (!state.revision || !plan || (state.ended && (!plan.handoff || entry.tier !== 'D')))
     throw Error('Session or plan unavailable.')
+  if (
+    entry.folder !== undefined &&
+    (typeof entry.folder !== 'string' ||
+      entry.folder.length > 2048 ||
+      !entry.folder.startsWith('/') ||
+      /[\x00-\x1f]/.test(entry.folder))
+  )
+    throw Error('Invalid project directory.')
   const current = (await placements(db)).find((p) => slot(p) === key)
   if (current?.session === entry.session) {
     if (

@@ -38,6 +38,7 @@ export type Placement = {
   key: string
   pin: boolean
   ready: boolean
+  folder?: string
   role?: string
 }
 export function slot(p: Placement) {
