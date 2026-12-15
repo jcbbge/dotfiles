@@ -185,7 +185,7 @@ export async function runShared(command: string, rest: string[], opt: Options) {
   }
   if (command === 'statusline') {
     const v = cached(id)
-    if (v?.plan) console.log(line(v))
+    if (v?.plan && (!pinned || pinned === v.plan.name)) console.log(line(v))
     return
   }
   if (command === 'sidecar') {

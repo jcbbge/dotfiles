@@ -88,6 +88,12 @@ export function frame(v: Snapshot | undefined, online: boolean, mode: Mode, pick
     lines.push('', dim(fit('Waiting for Hive…', w)))
   } else if (!page.length) {
     if (!v.ended) lines.push(dim(fit('Ready for the next request', w)))
+  } else if (mode === 'focus' && plan) {
+    const limit = Math.max(1, Math.min(4, h - lines.length - 3))
+    const recent = [subject(plan), ...page.filter((s) => s.name !== plan.name)].slice(0, limit)
+    for (const row of recent) lines.push(summary(row, w, false))
+    const more = v.ended ? 0 : v.total - recent.length
+    if (more > 0) lines.push(dim(fit(' +' + more + ' earlier   b Browse', w)))
   } else {
     const room = Math.max(1, h - lines.length - 3)
     const start = Math.max(0, Math.min(pick - room + 1, page.length - room))

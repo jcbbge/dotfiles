@@ -153,6 +153,72 @@ export function lightCodex(cwd: string, homeDir: string = home, executor = false
 }
 
 export type Orientation = { session?: string; pin?: boolean; origin?: string; role?: string; model?: string }
+export function orientation(mode: string, key?: string, options: Orientation = {}) {
+  const host = process.platform === 'darwin' ? 'M5' : 'the Hive VPS'
+  if (options.session && !/^s-[0-9a-f]{32}$/.test(options.session)) throw Error('Use a working session ID.')
+  if ((key || options.pin) && (!key || !/^[a-z0-9-]+$/.test(key))) throw Error('Use a plan key.')
+  const local = !options.session && !!key
+  const command = options.session
+    ? 'buildplan --session ' + options.session + (options.pin ? ' -p ' + key : '')
+    : local
+      ? 'buildplan --local -p ' + key
+      : 'buildplan'
+  const location = options.session
+    ? 'The shared working session is ' +
+      options.session +
+      '. ' +
+      (options.pin ? 'Stay on plan ' + key + '.' : 'The pane follows the active plan.')
+    : local
+      ? 'This is a local file plan on M5. Keep it offline.'
+      : 'Use the assigned session. If none is attached, find the intended one with buildplan sessions and pass --session ID explicitly.'
+  const next = options.pin
+    ? 'Work only on the assigned plan.'
+    : local
+      ? 'Use only this file plan.'
+      : 'For a new request use ' +
+        command +
+        ' quick "Title" "First step" "Final check" or ' +
+        command +
+        ' new "Title" for a saved plan.'
+  const context = readFileSync(join(profile, 'HERE.md'), 'utf8')
+    .trim()
+    .replaceAll('{{command}}', command)
+    .replaceAll('{{location}}', location)
+    .replaceAll('{{mode}}', mode + ' on ' + host)
+    .replaceAll('{{next}}', next)
+    .replaceAll(
+      '{{routing}}',
+      local
+        ? 'Keep this offline session local.'
+        : 'Keep coordination and delegated work on Hive by default. Keep the M5 available for local models. Use the M5 when explicitly selected and avoid local fan-out.',
+    )
+  const detail = [
+    mode === 'Deep'
+      ? 'After Josh supplies an outcome, use ' +
+        command +
+        ' handoff on a pending plan and own it through verification and authorized delivery. If ownership ends before completion, record why and use ' +
+        command +
+        ' return.'
+      : '',
+    options.origin,
+    options.role,
+  ]
+  return [context, ...detail].filter(Boolean).join('\n')
+}
+if (import.meta.main) {
+  const {
+    DEV_PROFILE_MODE: mode,
+    BUILDPLAN_SESSION: session,
+    BUILDPLAN_PIN: pin,
+    BUILDPLAN_NAME: key,
+  } = process.env
+  console.log(
+    orientation(mode === 'Deep' || mode === 'Focused' ? mode : 'a terminal', pin || key, {
+      session,
+      pin: !!pin,
+    }),
+  )
+}
 export function prepare(agent: Agent, tier: Tier, key?: string, executor = false, options: Orientation = {}) {
   const isLight = tier === 'L'
   const env = { ...process.env }
@@ -209,61 +275,18 @@ export function prepare(agent: Agent, tier: Tier, key?: string, executor = false
   }
   if (!key || !/^[a-z0-9-]+$/.test(key)) throw Error('A plan key is required.')
   const settings: Record<string, string> = { DEV_PROFILE_MODE: tier === 'F' ? 'Focused' : 'Deep' }
-  const host = process.platform === 'darwin' ? 'M5' : 'the Hive VPS'
   if (options.session) {
     settings.BUILDPLAN_SESSION = options.session
     if (options.pin) settings.BUILDPLAN_PIN = key
   } else settings.BUILDPLAN_NAME = key
   Object.assign(env, settings)
-  const command = options.session
-    ? 'buildplan --session ' + options.session + (options.pin ? ' -p ' + key : '')
-    : 'buildplan --local -p ' + key
-  const location = options.session
-    ? 'You share working session ' +
-      options.session +
-      ' with the other computer. ' +
-      (options.pin ? 'Stay on plan ' + key + '.' : 'The pane follows the active plan.')
-    : 'This is a local file plan on M5. Keep it offline.'
-  const context = readFileSync(join(profile, 'HERE.md'), 'utf8')
-    .trim()
-    .replaceAll('{{command}}', command)
-    .replaceAll('{{location}}', location)
-    .replaceAll('{{mode}}', settings.DEV_PROFILE_MODE + ' on ' + host)
-    .replaceAll(
-      '{{next}}',
-      options.pin
-        ? 'Stay on this assigned plan.'
-        : options.session
-          ? 'For each new request, use ' +
-            command +
-            ' quick "Title" "First step" "Final check" for a short task or ' +
-            command +
-            ' new "Title" for a saved plan.'
-          : 'This plan uses local files. Stay offline and update only the assigned local plan.',
-    )
-  const detail = [
-    options.pin
-      ? 'You are assigned only this plan. Do not change the active plan or create another one.'
-      : '',
-    tier === 'D'
-      ? 'After Josh supplies an outcome, mark a pending plan with ' +
-        command +
-        ' handoff and own it through verification and authorized delivery. If the work stops before completion, record why and use ' +
-        command +
-        ' return when ownership ends.'
-      : '',
-    options.origin,
-    options.role,
-  ]
-    .filter(Boolean)
-    .map((line) => '\n' + line)
-    .join('')
+  const context = orientation(settings.DEV_PROFILE_MODE, key, options)
   const args =
     agent === 'codex'
       ? [
           '--no-daemon',
           '-c',
-          'developer_instructions=' + JSON.stringify(context + detail),
+          'developer_instructions=' + JSON.stringify(context),
           '-c',
           'shell_environment_policy.set.DEV_PROFILE_MODE=' + JSON.stringify(settings.DEV_PROFILE_MODE),
           ...Object.entries(settings)
@@ -291,7 +314,7 @@ export function prepare(agent: Agent, tier: Tier, key?: string, executor = false
               ]
             : []),
           '--append-system-prompt',
-          context + detail,
+          context,
         ]
   if (options.model && agent !== 'codex') args.push('--model', options.model)
   return { file, env, args }

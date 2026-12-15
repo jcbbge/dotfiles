@@ -6,6 +6,6 @@ case "${1:-}" in
     printf 'Mode    %s\nHost    %s\nFolder  %s\n' "${DEV_PROFILE_MODE:-ordinary shell}" "$(hostname -s)" "$PWD"
     "$root/bin/buildplan" here
     ;;
-  snippet) cat "$root/HERE.md" ;;
+  snippet) exec "$HOME/.bun/bin/bun" "$root/integrations/agents.ts" ;;
   *) cat "$root/README.md" ;;
 esac

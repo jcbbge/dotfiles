@@ -226,6 +226,17 @@ async function pane(p: Start) {
   process.execve!(file, [file, ...flags, ...(task ? [task] : [])], env as Record<string, string>)
 }
 
+export function reason(error: unknown) {
+  const e = error as { message?: string; cmd?: string; stderr?: unknown; status?: number }
+  if (
+    e?.cmd ||
+    e?.stderr !== undefined ||
+    e?.status !== undefined ||
+    /^Command failed/i.test(e?.message ?? '')
+  )
+    return 'Check the target host and folder. Use F --offline for local work.'
+  return clean(e?.message || 'Check the host connection.')
+}
 if (import.meta.main) {
   try {
     const args = process.argv.slice(2)
@@ -256,10 +267,7 @@ if (import.meta.main) {
         )
     }
   } catch (e: any) {
-    console.error(
-      'Rex launch failed. ' +
-        clean(e.cmd ? 'Check the target host and folder. Use F --offline for local work.' : e.message),
-    )
+    console.error('Rex launch failed. ' + reason(e))
     if (process.argv[2] === 'pane' && process.stdin.isTTY) {
       console.error('Press Enter to close.')
       process.stdin.once('data', () => process.exit(1)).resume()

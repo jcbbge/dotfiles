@@ -55,7 +55,13 @@ elif ! dir=$(git rev-parse --show-toplevel 2>/dev/null); then
 fi
 case "$agent" in
   cc|claude) agent=claude; flags+=(--model "${ORCH_CC_MODEL:-claude-fable-5-2}") ;;
-  pi|kimi) agent=pi; flags+=(--model "${ORCH_PI_MODEL:-openrouter/moonshotai/kimi-k3.1-pro}") ;;
+  pi|kimi)
+    agent=pi
+    model=radius/kimi-k3.1-pro
+    for opt in ${flags[@]+"${flags[@]}"}; do
+      if [[ $opt = --local || $opt = --m5 ]]; then model=openrouter/moonshotai/kimi-k3.1-pro; fi
+    done
+    flags+=(--model "${ORCH_PI_MODEL:-$model}") ;;
   codex) ;;
   *) echo 'Choose cc, pi or codex.' >&2; exit 1 ;;
 esac

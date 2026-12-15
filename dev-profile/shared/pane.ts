@@ -192,7 +192,7 @@ export function pane(id: string, pin = '') {
       const count = view.recent.length
       if (!count) return
       if (enter) {
-        const name = view.recent[pick]?.name
+        const name = mode === 'focus' ? plan.name : view.recent[pick]?.name
         if (!name) return
         if (!online && name !== plan.name) message = 'Reconnect to view another plan.'
         else select('detail', name)

@@ -2,11 +2,12 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { launch, parse, route } from '../integrations/launch.ts'
+import { launch, parse, route, reason } from '../integrations/launch.ts'
+import { roleId, revisionHint } from '../integrations/handoff.ts'
 import { command, matches, type Start } from '../integrations/placement.ts'
 import { mapPath } from '../integrations/routing.ts'
 import { sessionId, type Placement } from '../shared/model.ts'
-import { lightCodex, profile } from '../integrations/agents.ts'
+import { lightCodex, orientation, profile } from '../integrations/agents.ts'
 
 let folder: string
 beforeEach(() => {
@@ -128,6 +129,35 @@ test('deep follows a specific plan even across machines and focused views are in
   expect(matches({ ...r, tier: 'F', host: 'hive' }, { ...p, tier: 'F', pin: false })).toBe(false)
 })
 
+test('orientation is usable as a snippet without revealing the wrong plan or a template', () => {
+  const id = sessionId()
+  const focused = orientation('Focused', 'draft', { session: id })
+  const deep = orientation('Deep', 'draft', { session: id, pin: true })
+  const offline = orientation('Focused', 'draft')
+  expect(focused).toContain('buildplan --session ' + id + ' here')
+  expect(focused).not.toContain(' -p draft')
+  expect(deep).toContain('buildplan --session ' + id + ' -p draft handoff')
+  expect(deep).not.toContain(' new "Title"')
+  expect(offline).toContain('buildplan --local -p draft here')
+  expect(offline).not.toContain('Hive by default')
+  expect([focused, deep, offline, orientation('a terminal')].join('')).not.toContain('{{')
+  expect(() => orientation('Deep', 'do;this', { session: id, pin: true })).toThrow()
+})
+test('launcher errors leave private request text out of diagnostics', () => {
+  expect(reason(new Error('Command failed: rex new --task Private request'))).not.toContain('Private')
+  expect(reason({ status: 1, message: 'Failed private request', stderr: 'Private' })).toContain(
+    'Check the target',
+  )
+  expect(reason(new Error('Choose a pending plan.'))).toBe('Choose a pending plan.')
+})
+test('the same project and role share an actor until the session is ended', () => {
+  const id = roleId('arc', 'orch')
+  expect(roleId('arc', 'orch')).toBe(id)
+  expect(roleId('arc', 'cord-a')).not.toBe(id)
+  expect(roleId('arc', 'orch', id)).not.toBe(id)
+  expect(roleId('other', 'orch')).not.toBe(id)
+  expect(() => revisionHint({ ...parse(['F'], folder), project: 'arc' }, folder)).toThrow('mismatch')
+})
 test('Light suppresses nested skills and both MCP transports even before a folder is trusted', () => {
   const project = join(folder, 'work')
   mkdirSync(join(project, '.git'), { recursive: true })

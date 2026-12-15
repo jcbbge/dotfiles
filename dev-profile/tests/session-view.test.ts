@@ -42,6 +42,21 @@ test('completed work collapses, Enter reveals it and a cleared board stays clear
   expect(sessionReport(id, done, true)).toContain('id=' + recordId(id))
   expect(sessionReport(id, done, true)).toContain('state=done')
 })
+test('a completed plan stays at one line with the last three others and a browse count', () => {
+  const v = make(true)
+  v.total = 1000
+  v.recent = Array.from({ length: 20 }, (_, i) => ({
+    ...v.recent[1],
+    title: 'Earlier ' + i,
+    name: 'earlier-' + i,
+  }))
+  const output = Bun.stripANSI(frame(v, true, 'focus', 0, screen).lines.join('\n'))
+  expect(output).toContain('✓ Review')
+  expect(output).toContain('✓ Earlier 2')
+  expect(output).not.toContain('Earlier 3')
+  expect(output).toContain('+996 earlier')
+  expect(Bun.stripANSI(frame(v, true, 'list', 0, screen).lines.join('\n'))).toContain('Earlier 10')
+})
 test('narrow panes and short tabs stay within the available terminal cells', () => {
   for (const columns of [6, 12, 17, 24, 32, 44, 47])
     for (const rows of [4, 8, 12, 18, 24, 48]) {
