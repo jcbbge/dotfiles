@@ -1,3 +1,4 @@
+import { editText } from './edit.ts'
 import { watch, watchFile, unwatchFile } from 'node:fs'
 import { emitKeypressEvents, type Key } from 'node:readline'
 import {
@@ -125,7 +126,6 @@ export function sidecar(initial: Plan, session?: string) {
   }
 
   function edit(key: Key, chars: string, entry: Edit) {
-    const text = glyphs(entry.value)
     if (key.name === 'escape' || (key.ctrl && key.name === 'c')) {
       editing = undefined
       return
@@ -136,21 +136,7 @@ export function sidecar(initial: Plan, session?: string) {
       update(entry.op, entry.id ? [entry.id, entry.value] : [entry.value], entry.revision)
       return
     }
-    if (key.name === 'left') entry.cursor = Math.max(0, entry.cursor - 1)
-    else if (key.name === 'right') entry.cursor = Math.min(text.length, entry.cursor + 1)
-    else if (key.name === 'home' || (key.ctrl && key.name === 'a')) entry.cursor = 0
-    else if (key.name === 'end' || (key.ctrl && key.name === 'e')) entry.cursor = text.length
-    else if (key.name === 'backspace' && entry.cursor) text.splice(--entry.cursor, 1)
-    else if (key.name === 'delete') text.splice(entry.cursor, 1)
-    else if (key.ctrl && key.name === 'u') {
-      text.splice(0, entry.cursor)
-      entry.cursor = 0
-    } else if (!key.ctrl && !key.meta && chars && !/[\u0000-\u001f\u007f-\u009f]/.test(chars)) {
-      const add = glyphs(chars)
-      text.splice(entry.cursor, 0, ...add)
-      entry.cursor += add.length
-    }
-    entry.value = text.join('')
+    editText(entry, key, chars)
   }
 
   function onKey(chars: string, key: Key) {

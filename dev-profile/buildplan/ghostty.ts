@@ -24,11 +24,12 @@ function columns(tty: string) {
   return Number(execFileSync('/bin/stty', ['-f', tty, 'size'], { encoding: 'utf8' }).trim().split(/\s+/)[1])
 }
 
-export function openGhostty(target?: string, name?: string) {
+export function openGhostty(target?: string, name?: string, shared?: string) {
   if (process.platform !== 'darwin') throw Error('Ghostty split is available on the Mac.')
   const anchor = target || terminalId()
   if (!/^[a-f0-9-]{36}$/i.test(anchor)) throw Error('Pass a Ghostty terminal ID.')
   const key = 'ghostty-' + anchor.toLowerCase()
+  const viewKey = shared ? key + '-' + shared : key
   return locked(() => {
     const tab = script(
       `
@@ -43,13 +44,15 @@ export function openGhostty(target?: string, name?: string) {
       anchor,
     ).split(', ')
     const current = boundPlan(key)
-    const plan = locked(() => {
-      if (!name && current) return load(current)
-      const title = name || basename(process.cwd()) || 'Work'
-      return begin(title, name ? slug(title) : slug(title + '-' + anchor.slice(-8)))
-    })
-    const old = previousView(key)
-    bind(key, plan.name)
+    const plan = shared
+      ? { name: shared }
+      : locked(() => {
+          if (!name && current) return load(current)
+          const title = name || basename(process.cwd()) || 'Work'
+          return begin(title, name ? slug(title) : slug(title + '-' + anchor.slice(-8)))
+        })
+    const old = previousView(viewKey)
+    if (!shared) bind(key, plan.name)
     if (old && tab.includes(old)) return { name: plan.name, terminal: old, reused: true }
     const [id, tty, parent] = script(
       `
@@ -60,16 +63,16 @@ export function openGhostty(target?: string, name?: string) {
       set wait after command of conf to false
       set panel to split originTerm direction right with configuration conf
       set name override of panel to "Build plan"
-      focus originTerm
+      perform action "goto_split:left" on panel
       delay 0.18
       return {id of panel, tty of panel, tty of originTerm}
     `,
       anchor,
       process.execPath,
       join(import.meta.dir, 'buildplan.ts'),
-      key,
+      shared || key,
     ).split(', ')
-    setView(key, id)
+    setView(viewKey, id)
     const width = columns(tty)
     const targetCols = Math.max(14, Math.round((width + columns(parent)) * 0.2))
     for (let i = 0; i < 6; i++) {

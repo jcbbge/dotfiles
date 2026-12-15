@@ -23,8 +23,20 @@ import {
 
 const HELP = `buildplan — a live, phased checklist for Rex and Ghostty
 
+  buildplan sessions                 find sessions across Hive and M5
+  buildplan start "Title"            start a shared session and print its ID
+  buildplan --session ID here        read the same session on either machine
+  buildplan quick "Goal" "A" "B"     make a short follow-up in this session
+  buildplan locations                list the last Rex panes by host
+  buildplan handoff                  keep this plan available after end
+  buildplan return                   release the handoff without completing
+  buildplan import NAME FILE.md      add a read-only Markdown snapshot
+  buildplan end                      clear this session and preserve handoffs
+  --local                            use files on this machine
+  --request KEY --revision N         retry a specific edit safely
+
   buildplan open [name]              open or reuse a compact right pane
-  buildplan link NAME FILE.md        follow a Markdown plan, without copying it
+  buildplan --local link NAME FILE   follow a Markdown file on this host
   buildplan here                     show the next step and shareable plan key
   buildplan write [--revision N]     read a phased Markdown outline from stdin
   buildplan check 03 [04 …]          complete numbered steps across phases
@@ -41,8 +53,8 @@ const HELP = `buildplan — a live, phased checklist for Rex and Ghostty
   buildplan list                     list plans and progress
   buildplan new <name>               create a plan and show it in this session
   buildplan use <name>               select an existing plan in this session
-  buildplan release                  stop showing a plan in this session
-  buildplan delete <name>            delete a plan
+  buildplan --local release          stop showing a local plan
+  buildplan --local delete <name>    delete a local plan
   buildplan statusline               read Claude Code's status JSON on stdin
 
   -p <name>          target a saved plan from any terminal or agent
@@ -85,6 +97,9 @@ function flag(name: string) {
 }
 
 async function main() {
+  const local = argv.includes('--local')
+  if (local) argv.splice(argv.indexOf('--local'), 1)
+  const request = flag('--request')
   const named = flag('-p')
   const revision = flag('--revision')
   let ghostty = flag('--ghostty')
@@ -108,6 +123,28 @@ async function main() {
     (block && 'rex-' + block) ??
     (ghostty && 'ghostty-' + ghostty.toLowerCase()) ??
     process.env.CLAUDE_CODE_SESSION_ID
+  if (!local && argv[0] && !['--help', 'help', '-h'].includes(argv[0])) {
+    const { attached } = await import('../shared/context.ts')
+    const { validId } = await import('../shared/model.ts')
+    const id = explicit
+      ? validId(explicit)
+        ? explicit
+        : undefined
+      : process.env.BUILDPLAN_SESSION || attached(session)
+    if (id || argv[0] === 'sessions' || argv[0] === 'start') {
+      const { runShared } = await import('../shared/commands.ts')
+      await runShared(argv[0], argv.slice(1), {
+        id,
+        named,
+        revision,
+        request,
+        ghostty,
+        block,
+        agentPlan: !explicit ? process.env.BUILDPLAN_PIN : undefined,
+      })
+      return
+    }
+  }
   const active = () => named || boundPlan(session) || (!explicit && process.env.BUILDPLAN_NAME) || undefined
   const [command, ...rest] = argv
   const text = rest.join(' ')
@@ -178,6 +215,10 @@ async function main() {
       const name = boundPlan(id) || process.env.BUILDPLAN_NAME
       if (name) {
         const plan = load(name)
+        if (progress(plan).status === 'Complete') {
+          console.log('✓ ' + clean(plan.title || plan.name))
+          return
+        }
         console.log(renderPhase(plan, shownPhase(plan), true).join('\n'))
       }
       break
