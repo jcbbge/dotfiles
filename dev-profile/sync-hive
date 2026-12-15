@@ -1,63 +1,128 @@
 #!/bin/bash
-# Explicit, one-shot refresh of the Deep runtime. No project or credential files.
+# Single-quoted shell fragments run on the selected remote host.
+# shellcheck disable=SC2016
+# Stage only the profile runtime. The server and the tools can move independently.
 set -euo pipefail
 cd "$(dirname "$0")"
-files=(
-  README.md HERE.md bin/dev-profile bin/buildplan
-  integrations/launch.ts integrations/agents.ts
-  buildplan/buildplan.ts buildplan/plan.ts buildplan/markdown.ts buildplan/rex.ts
-  buildplan/view.ts buildplan/sidecar.ts buildplan/ghostty.ts
-  skills/build-plan/SKILL.md skills/build-plan/agents/openai.yaml
-)
-for path in "${files[@]}"; do
-  [[ -f "$path" && ! -L "$path" ]] || { echo "Missing runtime file $path" >&2; exit 1; }
-done
-if [[ ${1-} = --preview ]]; then printf '%s\n' "${files[@]}"; exit 0; fi
-[[ $# = 0 ]] || { echo 'Usage  ./sync-hive [--preview]' >&2; exit 1; }
-hostguard
 umask 077
+export COPYFILE_DISABLE=1
+mode=live
+preview=false
+for opt in "$@"; do
+  case "$opt" in
+    --preview) preview=true ;;
+    --server) mode=server ;;
+    --pilot) mode=pilot ;;
+    *) echo 'Usage  ./sync-hive [--preview] [--server | --pilot]' >&2; exit 1 ;;
+  esac
+done
+files=(package.json package-lock.json buildplan/plan.ts buildplan/markdown.ts
+  shared/model.ts shared/auth.ts)
+if [[ $mode = server ]]; then
+  files+=(shared/actor.ts shared/store.ts shared/dev-profile-sessions.service)
+else
+  files+=(README.md HERE.md bin/dev-profile bin/buildplan bin/session
+    integrations/launch.ts integrations/agents.ts
+    buildplan/buildplan.ts buildplan/rex.ts buildplan/view.ts buildplan/sidecar.ts buildplan/ghostty.ts
+    shared/client.ts shared/actor.ts shared/store.ts
+    skills/build-plan/SKILL.md skills/build-plan/agents/openai.yaml)
+fi
+for f in "${files[@]}"; do
+  [[ -f "$f" && ! -L "$f" ]] || { echo "Missing runtime file $f" >&2; exit 1; }
+done
+if $preview; then printf '%s\n' "${files[@]}"; exit 0; fi
+hostguard
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/dev-profile.XXXXXXXX")
 session=''
-hive_rex() { rex --autostart=false -S hive --timeout 30s "$@"; }
+hive_rex() { rex --autostart=false -S hive --timeout 90s "$@"; }
+on_hive() {
+  hive_rex -s "$session" split -b "$anchor" --wait --focus=false --shell=none -- /bin/bash -euc "$@" >/dev/null
+}
 release_profile_transfer() {
   python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$tmp"
   if [[ -n $session ]]; then
+    if [[ -n ${upload:-} ]]; then
+      on_hive '[[ $1 = "$HOME/.cache/dev-profile-"* ]] && rm -rf -- "$1"' cleanup "$upload" || true
+    fi
     hive_rex session kill "$session"
     hive_rex ls --json | jq -e --arg id "$session" '[.sessions[].session_id]|index($id)==null' >/dev/null
   fi
 }
 trap release_profile_transfer EXIT
-export COPYFILE_DISABLE=1
-tar -cf - "${files[@]}" | tar -xf - -C "$tmp"
-cd "$tmp"
-digest=$(shasum -a 256 "${files[@]}" | shasum -a 256 | cut -d' ' -f1)
+tar -czf "$tmp/profile.tar.gz" "${files[@]}"
+digest=$(shasum -a 256 "$tmp/profile.tar.gz" | cut -d' ' -f1)
 transfer=$(hive_rex new "Profile copy $$" --json --keep-open --shell=none -- /usr/bin/true)
 session=$(jq -er '.session_id | select(startswith("session:"))' <<<"$transfer")
 anchor=$(jq -er '.initial_windows[0].block_ids[0]' <<<"$transfer")
-run_on_hive() {
-  hive_rex -s "$session" split -b "$anchor" --wait --focus=false --shell=none -- /bin/sh -ec "$@" >/dev/null
-}
-run_on_hive "$(cat <<'HIVE'
+upload="/home/jrg/.cache/dev-profile-${session#session:}"
+on_hive 'umask 077; mkdir "$1"; test -x "$HOME/.bun/bin/bun"; test -x "$HOME/.local/bin/node"' upload "$upload"
+hive_rex cp -s "$session" "$tmp/profile.tar.gz" ":$upload/"
+if [[ $mode = server ]]; then
+  key="$HOME/.config/dev-profile/sessions.key"
+  mkdir -p "$(dirname "$key")"
+  if [[ ! -e "$key" ]]; then
+    on_hive 'test ! -e "$HOME/.config/dev-profile/sessions.key"' && test -d "$HOME/.config/dev-profile"
+    (set -C; openssl rand -hex 32 > "$key")
+  fi
+  [[ -f "$key" && ! -L "$key" ]]
+  chmod 600 "$key"
+  hive_rex cp -s "$session" "$key" ":$upload/"
+fi
+echo "Verifying $mode profile on Hive"
+on_hive "$(cat <<'HIVE'
   umask 077
-  test -x "$HOME/.bun/bin/bun"
-  test -x /usr/bin/flock
-  test ! -L "$HOME/.local/share/dev-profile"
-  mkdir -p "$HOME/.local/share/dev-profile" "$HOME/.local/bin"
+  export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
+  cd "$1"
+  mode=$2
+  digest=$3
+  shift 3
+  test "$(sha256sum profile.tar.gz | cut -d" " -f1)" = "$digest"
+  mkdir bundle
+  tar -xzf profile.tar.gz -C bundle
+  dest=$HOME/.local/share/dev-profile
+  [[ $mode = live ]] || dest=$dest-$mode
+  test ! -L "$dest"
+  if [[ $mode != live && -e $dest && ! -f $dest/.profile-owned ]]; then exit 1; fi
+  mkdir -p "$dest"
+  touch "$dest/.profile-owned"
+  if [[ $mode = server ]]; then
+    dir=$HOME/.config/dev-profile
+    mkdir -p "$dir"
+    test ! -L "$dir/sessions.key"
+    if [[ ! -f $dir/sessions.key ]]; then install -m 600 sessions.key "$dir/sessions.key"; fi
+    cmp -s "$dir/sessions.key" sessions.key
+  fi
+  if [[ ! -d $dest/node_modules/rivetkit ]] || ! cmp -s bundle/package-lock.json "$dest/package-lock.json"; then
+    (cd bundle; npm ci --prefer-offline --ignore-scripts --no-fund --no-audit --loglevel=error)
+    if [[ -d $dest/node_modules ]]; then mv "$dest/node_modules" old-dependencies; fi
+    mv bundle/node_modules "$dest/"
+  fi
+  cp -a bundle/. "$dest/"
+  for f in "$@"; do cmp -s "bundle/$f" "$dest/$f"; done
+  cd "$dest"
+  if [[ $mode = server ]]; then
+    node --input-type=module -e 'await import("./shared/actor.ts")'
+    unit=dev-profile-sessions.service
+    file=$HOME/.config/systemd/user/$unit
+    mkdir -p "$HOME/.config/systemd/user"
+    if [[ -e $file ]] && ! grep -q 'Description=Rivet session plans for the operator' "$file"; then exit 1; fi
+    install -m 600 "shared/$unit" "$file"
+    systemctl --user daemon-reload
+    systemctl --user enable "$unit"
+    systemctl --user restart "$unit"
+    systemctl --user is-active --quiet "$unit"
+  else
+    ./bin/buildplan list >/dev/null
+    if [[ $mode = live ]]; then
+      for cli in dev-profile buildplan F D; do
+        target=$PWD/bin/$cli
+        case $cli in F|D) target=$PWD/bin/session ;; esac
+        link=$HOME/.local/bin/$cli
+        if [[ ! -e $link && ! -L $link ]]; then ln -s "$target" "$link"; fi
+        test "$(readlink -f "$link")" = "$target"
+      done
+    fi
+  fi
 HIVE
-)"
-hive_rex cp -s "$session" -r README.md HERE.md bin buildplan integrations skills :/home/jrg/.local/share/dev-profile/
-run_on_hive "$(cat <<'HIVE'
-  cd "$HOME/.local/share/dev-profile"
-  digest=$1
-  shift
-  test "$(sha256sum "$@" | sha256sum | cut -d" " -f1)" = "$digest"
-  for cli in dev-profile buildplan; do
-    dest="$HOME/.local/bin/$cli"
-    test -x "bin/$cli"
-    if ! test -e "$dest" && ! test -L "$dest"; then ln -s "$PWD/bin/$cli" "$dest"; fi
-    test "$(readlink -f "$dest")" = "$PWD/bin/$cli"
-  done
-  ./bin/buildplan list >/dev/null
-HIVE
-)" verify "$digest" "${files[@]}"
-echo "Hive verified ${#files[@]} files. No services restarted."
+)" verify "$upload" "$mode" "$digest" "${files[@]}"
+echo "Hive verified ${#files[@]} $mode files."

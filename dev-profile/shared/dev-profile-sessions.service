@@ -1,0 +1,22 @@
+[Unit]
+Description=Rivet session plans for the operator
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/rivet/node.env
+WorkingDirectory=%h/.local/share/dev-profile-server
+Environment=RIVET_POOL=dev-profile
+Environment=RIVET_RUN_SERVICES=0
+Environment=RIVET_LOG_LEVEL=warn
+Environment=NODE_ENV=production
+ExecStart=%h/.local/bin/node --experimental-strip-types shared/actor.ts
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+UMask=0077
+Nice=5
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

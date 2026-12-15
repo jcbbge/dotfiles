@@ -14,8 +14,8 @@ import { join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { parsePlan, starter } from './markdown.ts'
 
-export type Step = { text: string; done: boolean; detail?: string }
-export type Phase = { title: string; steps: Step[]; done?: boolean }
+export type Step = { uid?: string; text: string; done: boolean; detail?: string }
+export type Phase = { uid?: string; title: string; steps: Step[]; done?: boolean }
 export type Plan = {
   name: string
   title?: string
@@ -27,6 +27,9 @@ export type Plan = {
   source?: string
   starter?: boolean
   markdown?: string
+  linked?: string
+  temporary?: boolean
+  handoff?: boolean
 }
 
 export const root = process.env.BUILDPLAN_HOME ?? join(homedir(), '.local', 'share', 'buildplan')
@@ -145,16 +148,21 @@ export function begin(title: string, key: string) {
   return plan
 }
 
-export function writeOutline(plan: Plan, source: string, revision?: number) {
+export function replaceOutline(plan: Plan, source: string, revision?: number) {
   if (revision !== undefined && revision !== (plan.revision ?? 0))
     throw Error('Plan changed. Read it and retry.')
   if (revision === undefined && !plan.starter && plan.phases.length)
     throw Error('This plan has work. Read it and supply --revision N to replace the outline.')
+  if (plan.linked) throw Error('Edit the linked source to change this plan.')
   const next = parsePlan(source)
   plan.phases = next.phases
   if (next.title) plan.title = required(next.title)
   delete plan.starter
   delete plan.focus
+}
+
+export function writeOutline(plan: Plan, source: string, revision?: number) {
+  replaceOutline(plan, source, revision)
   save(plan)
 }
 
@@ -219,7 +227,7 @@ export function parseId(plan: Plan, id: string) {
 
 // A phase with children is always derived from them. Adding work reopens it.
 export function change(plan: Plan, op: string, args: string[]): string | undefined {
-  if (plan.markdown) throw Error('Edit the linked Markdown file to change this plan.')
+  if (plan.markdown || plan.linked) throw Error('Edit the linked source to change this plan.')
   delete plan.starter
   if (op === 'phase') {
     plan.phases.push({ title: required(args.join(' ')), steps: [] })
