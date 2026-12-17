@@ -7,5 +7,16 @@ case "${1:-}" in
     "$root/bin/buildplan" here
     ;;
   snippet) exec "$HOME/.bun/bin/bun" "$root/integrations/agents.ts" ;;
+  hook)
+    # Session-start hook for Claude Code, Codex and Pi in a Rex pane. Prints the
+    # orientation for the Build Plan pane's session. Focused and Deep launches
+    # already carry it, and a pane without a bound plan gets nothing.
+    [ -z "${DEV_PROFILE_MODE:-}" ] && [ -n "${REX_BLOCK:-}" ] || exit 0
+    session=${BUILDPLAN_SESSION:-$(timeout 4 "$root/bin/buildplan" --block "$REX_BLOCK" here 2>/dev/null |
+      sed -n 's/^Session \(s-[0-9a-f]\{32\}\) .*/\1/p' | head -1)}
+    [ -n "$session" ] || exit 0
+    [ -z "${CLAUDE_ENV_FILE:-}" ] || echo "export BUILDPLAN_SESSION=$session" >>"$CLAUDE_ENV_FILE"
+    BUILDPLAN_SESSION=$session exec "$HOME/.bun/bin/bun" "$root/integrations/agents.ts"
+    ;;
   *) cat "$root/README.md" ;;
 esac
